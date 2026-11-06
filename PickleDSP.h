@@ -1,6 +1,6 @@
 #pragma once
 //==============================================================================
-// STRONG PICKLE (Studio Wiga) - moteur audio, sans dependance JUCE (testable hors plugin).
+// STRONG PICKLE (NINE HANDS | DSP) - moteur audio, sans dependance JUCE (testable hors plugin).
 // Reproduction Jumbo Fuzz MkIII (WM41, « Smalls »)
 // une fuzz de la famille (4 etages a transistors + tone stack passif) :
 // v1.1 : modele du circuit au niveau des composants (PickleCircuit.h), resolu a chaque echantillon :

@@ -7,7 +7,7 @@
 #include "PickleDSP.h"
 
 //==============================================================================
-// STRONG PICKLE (Studio Wiga) - reproduction.
+// STRONG PICKLE (NINE HANDS | DSP) - reproduction.
 // Voir README.md et PickleDSP.h.
 //==============================================================================
 
