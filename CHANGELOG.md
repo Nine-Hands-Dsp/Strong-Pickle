@@ -8,6 +8,7 @@
 - LED bypass et octave : surcalques lentille + halo verts en fondu ; PICKLE vert quand l'effet est actif ; Glow intensity dose les halos, lentilles toujours pleines.
 - Écran : barre de presets et ligne d'état dans la découpe noire, texte vert Poppins 20, sans fondu croisé.
 - Footswitch : bouton assombri à l'appui (cuit dans le fond).
+- Notice 1.9.0 refaite avec le nouveau visuel (docs/StrongPickle_Notice_FR_v1.9.0.pdf) ; LED vertes, repères 4 et 5 inversés (CRUNCH à droite, SCOOP à gauche).
 - Anciens fichiers retirés : glow_yellow*, pickle_glow, led_on, fs_refl, toggle_strip, small_knob_strip ; logo vectoriel plus dessiné (cuit).
 
 ## 1.8.0 (18 déc. 2026)

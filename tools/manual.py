@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 2 else None
 OUT = sys.argv[-1]
-VERSION = "1.6.0"
+VERSION = "1.9.0"
 TMP = os.path.dirname(os.path.abspath(OUT))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 
@@ -43,10 +43,10 @@ if SHOTS:
     # ---------- capture annotee ----------
     kn, tg = LAY["knobs"], LAY["toggles"]
     st_, pr_ = LAY["status"], LAY["preset"]
-    BAR = (st_[0], (st_[1] + pr_[1] + pr_[3]) * 0.5 - 19.0, st_[2], 38.0)   # v1.5.3 : une seule pastille presets / ligne d'etat
+    BAR = (st_[0], st_[1], st_[2], st_[3])   # v1.9 : ecran noir du design (barre de presets et ligne d'etat au meme endroit)
     marks = [  # numero, x, y (unites du plugin)
         (1, kn[0][0] - 70, kn[0][1] - 62), (2, kn[1][0] + 70, kn[1][1] - 62), (3, kn[2][0] + 64, kn[2][1] - 44),
-        (4, tg[0][0] - 42, tg[0][1] - 20), (5, tg[1][0] + 42, tg[1][1] - 20),
+        (4, tg[0][0] + 46, tg[0][1] - 22), (5, tg[1][0] - 46, tg[1][1] - 22),   # v1.9 : CRUNCH a droite, SCOOP a gauche
         (6, BAR[0] + 4, BAR[1] - 18), (7, LAY["pickle"][0] + 34, LAY["pickle"][1] + 46),
         (8, LAY["led"][0] - 30, LAY["led"][1]), (9, LAY["fs"][0] + 70, LAY["fs"][1]),
         (10, 40, LAY["jackY"] - 50), (11, 577, LAY["jackY"] - 50), (12, LAY["octave"][0] + 34, LAY["octave"][1] + 34), (13, LAY["octLed"][0], LAY["octLed"][1] - 26)]
@@ -69,7 +69,7 @@ if SHOTS:
     # inverseurs : les deux en bas (classique), CRUNCH haut, SCOOP haut
     box_sw = (95, 275, 525, 412)
     sw_img = strip([crop_u(shot(n), box_sw) for n in ("pickle_status.png", "pickle_crunch.png", "pickle_scoop.png")], os.path.join(TMP, "pickle_switches.png"))
-    # effet actif / bypass : PICKLE vert + LED jaunes
+    # effet actif / bypass : PICKLE vert + LED vertes
     box_on = (165, 525, 540, 690)
     on_img = strip([crop_u(shot("pickle_bypass.png"), box_on), crop_u(src, box_on)], os.path.join(TMP, "pickle_onoff.png"))
     # ecran + barre de presets
@@ -259,8 +259,8 @@ T = {
         "Les deux réglages <b>CRUNCH</b> et <b>SCOOP</b> sont de petits potards: ils règlent en continu la compression de la fuzz et le creux de médiums.",
         "Strong Pickle ajoute un inverseur <b>OCTAVE</b> que la pédale d'origine n'a pas : un déphaseur attaque deux diodes Schottky qui redressent le signal en double alternance, avant la fuzz, avec ses deux voix Fat et Bright."],
  inst_t="2. Installation",
- inst=[("Windows", "Compilez le projet sur votre PC (NineHands Compilateur, ou double-clic sur <b>COMPILER_Windows.bat</b> à la racine du projet), puis copiez le dossier <b>Strong Pickle.vst3</b> obtenu dans <b>C:\\Program Files\\Common Files\\VST3</b>."),
-       ("macOS", "Compilez le projet avec <b>COMPILER_macOS.command</b> (Xcode et CMake), puis copiez <b>Strong Pickle.vst3</b> dans <b>~/Bibliothèque/Audio/Plug-Ins/VST3</b>. Si macOS le bloque, tapez <b>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Strong\\ Pickle.vst3</b> dans le Terminal. Le binaire est universel (Apple Silicon et Intel)."),
+ inst=[("Windows", "Téléchargez <b>StrongPickle-VST3-Windows.zip</b> (Releases du dépôt GitHub Nine-Hands-Dsp/Strong-Pickle, ou compilez le projet avec NineHands Compilateur / <b>COMPILER_Windows.bat</b>), puis copiez le dossier <b>Strong Pickle.vst3</b> dans <b>C:\\Program Files\\Common Files\\VST3</b>."),
+       ("macOS", "Téléchargez <b>StrongPickle-VST3-macOS.zip</b> (même page, ou compilez avec <b>COMPILER_macOS.command</b>), puis copiez <b>Strong Pickle.vst3</b> dans <b>~/Bibliothèque/Audio/Plug-Ins/VST3</b>. Si macOS le bloque, tapez <b>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Strong\\ Pickle.vst3</b> dans le Terminal. Le binaire est universel (Apple Silicon et Intel)."),
        ("Reaper", "Options &gt; Préférences &gt; Plug-ins &gt; VST &gt; <b>Re-scan</b>. Le plugin apparaît sous le nom <b>Strong Pickle (NINE HANDS | DSP)</b>. Pour le piloter avec des footswitchs et pédales d'expression MIDI, la piste doit recevoir le MIDI du contrôleur (armement ou monitoring d'entrée, entrée MIDI réglée sur votre appareil, par exemple la M-Vave Chocolate Plus).")],
  ov_t="3. Vue d'ensemble de l'interface",
  ov_rows=[["#", "Commande", "Rôle"],
@@ -271,12 +271,12 @@ T = {
    ["5", "Petit potard SCOOP", "À gauche = médiums plats, à midi = voix classique, à droite = médiums bien creusés."],
    ["6", "Barre de presets / ligne d'état", "Au repos : flèches = preset usine précédent / suivant, clic sur le nom = menu des presets. Pendant un réglage : valeur en direct de la commande."],
    ["7", "PICKLE", "S'allume en vert quand l'effet est actif."],
-   ["8", "LED", "Jaune = effet actif, éteinte = bypass."],
+   ["8", "LED", "Verte = effet actif, éteinte = bypass."],
    ["9", "Footswitch", "Effet actif / bypass."],
    ["10", "OUT", "Jack de sortie."],
    ["11", "IN", "Jack d'entrée."],
    ["12", "Inverseur OCTAVE", "3 positions, comme sur l'Ultimate Octave : haut = Fat, milieu = sans octave, bas = Bright."],
-   ["13", "LED d'octave", "Jaune = octave en service (Fat ou Bright), effet actif."]],
+   ["13", "LED d'octave", "Verte = octave en service (Fat ou Bright), effet actif."]],
  ctl_t="4. Les commandes en détail",
  ctl=[("SUSTAIN", "Règle le gain du circuit, de <b>18 dB</b> au minimum à <b>62 dB</b> au maximum. C'est un diviseur entre l'étage d'entrée et le premier étage d'écrêtage. Le gain monte vite en début de course : vers 8 – 10 h, la fuzz est ronde et encore dynamique ; vers midi, les deux étages d'écrêtage sont pleinement attaqués (fuzz carrée) ; au-delà, c'est un mur de sustain dense. Le niveau suit votre jeu et les notes s'éteignent naturellement, sans pompage."),
       ("FILTER", "Le tone stack passif de la famille, avec ses vraies valeurs : une branche passe-bas (39 k / 10 nF), une branche passe-haut (4 nF / 22 k) et le potentiomètre Filter de 100 k entre les deux. Tout à gauche, le grave gonfle et les aigus tombent ; tout à droite, le grave s'amincit et le grain ressort ; vers midi, les deux branches se rejoignent et laissent le creux de médiums typique."),
@@ -289,9 +289,9 @@ T = {
  oc_cap="Inverseur Octave : milieu (sans octave), haut (Fat), bas (Bright).",
  fs_t="5. Footswitch, LED et noise gate",
  fs=["<b>Footswitch</b> : il bascule dès l'appui et le bouton s'assombrit tant qu'on appuie. En bypass, le signal sec passe, aligné dans le temps sur la latence du sur-échantillonnage annoncée au DAW.",
-     "<b>LED et PICKLE</b> : quand l'effet est actif, la LED s'allume en jaune (la façade autour reçoit la lumière) et le mot <b>PICKLE</b> s'allume en vert ; les deux s'allument et s'éteignent ensemble, en fondu. La seconde LED jaune, à gauche de l'inverseur OCTAVE, s'allume (avec la même lumière sur la façade) quand l'octave est en service, Fat ou Bright, et que l'effet est actif.",
+     "<b>LED et PICKLE</b> : quand l'effet est actif, la LED du milieu s'allume en vert (avec son halo sur la façade) et le mot <b>PICKLE</b> s'allume en vert ; les deux s'allument et s'éteignent ensemble, en fondu. La seconde LED verte, à gauche de l'inverseur OCTAVE, s'allume (avec la même lumière sur la façade) quand l'octave est en service, Fat ou Bright, et que l'effet est actif.",
      "<b>Noise gate</b> (clic droit &gt; Noise gate) : <b>Off</b> par défaut, comme la pédale d'origine, ou Light, Medium, Strong pour des micros bruyants. Il s'ouvre instantanément à la note suivante et laisse les notes s'éteindre en douceur. N'agit que sur l'effet."],
- on_cap="Bypass, puis effet actif : PICKLE allumé en vert, LED jaune.",
+ on_cap="Bypass, puis effet actif : PICKLE et LED allumés en vert.",
  midi_t="6. MIDI",
  midi_intro=["Toutes les commandes se pilotent depuis un contrôleur MIDI (footswitchs, pédales d'expression, potards). Strong Pickle écoute tous les canaux MIDI. <b>Aucun CC n'est assigné d'office</b> : vous choisissez chacun avec le <b>MIDI Learn</b>, le plugin ne réagit donc jamais à un contrôleur que vous n'avez pas assigné vous-même."],
  midi_hdr=["Commande", "Assignation", "Type"],
