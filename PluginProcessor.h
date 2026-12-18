@@ -88,6 +88,7 @@ public:
     static constexpr int numSmallKnobs = 2;         // v1.6 : petits potards CRUNCH, SCOOP (comme sur la Swollen Pickle MkII)
     static constexpr int numRamped = numKnobs + numSmallKnobs;   // commandes continues (MIDI, pedale d'expression)
     static const char* knobId (int i);
+    static const char* rampedId (int i);            // 0-4 : loudness, sustain, filter, crunch, scoop (potards de l'editeur)
 
     // MIDI Learn : toutes les commandes de la facade (meme ordre que la file anti-gel queuedId)
     enum LearnType { learnContinuous, learnToggle, learnFootswitch };

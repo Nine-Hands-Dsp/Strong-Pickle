@@ -7,166 +7,18 @@ using namespace juce;
 
 namespace
 {
-    // repere 617,5 x 900 (fond 1235 x 1800 / 2), positions generees par tools/make_art.py dans Layout.h
-    // Barre de presets et ligne d'etat AU MEME ENDROIT (regle des skills, nov. 2026) : une seule pastille,
-    // centree sur l'ancien bloc ecran + barre, meme largeur (800 px du fond).
-    const float barH = 38.0f, barFont = 23.0f;     // texte agrandi (presets et ligne d'etat a la meme taille)
-    const Rectangle<float> barRect { layout::statusRect.getX(),
-                                     (layout::statusRect.getY() + layout::presetRect.getBottom()) * 0.5f - barH * 0.5f,
-                                     layout::statusRect.getWidth(), barH };
+    // repere 617,5 x 900 (fond 1235 x 1800 / 2), positions du design v017 dans Layout.h.
+    // Barre de presets et ligne d'etat AU MEME ENDROIT : dans la decoupe noire de l'ecran (cuite dans le fond).
+    const Rectangle<float> barRect = layout::screenVisibleRect;
     const Rectangle<float> statusRect = barRect;
     const Rectangle<float> presetRect = barRect;
+    const float barFont = 20.0f;             // texte de l'ecran (presets et ligne d'etat a la meme taille)
 
-    const float rotStart = MathConstants<float>::pi * (7.0f / 6.0f);    // -150 degres (7 h)
-    const float rotEnd   = MathConstants<float>::pi * (17.0f / 6.0f);   // +150 degres (5 h)
-
-    const Colour inkCream (0xffe6e4c6);     // serigraphie creme (comme le cornichon #dfdfa5, un peu plus claire)
-    const Colour pickleLit (0xffa8f08e), pickleEdge (0xff58c83e);     // PICKLE allume : vert clair, bord sature
-    const Colour ledYellow (0xffffc21a);
-    const Colour screenInk (0xffd6e8b6);     // texte de l'ecran et de la barre de presets
-    const Colour panel (0xff0a140a);        // ecran et barre : vert tres sombre, semi-transparent (le cornichon se devine)
+    const Colour screenInk (0xff9dff6e);     // texte de l'ecran : vert PICKLE lumineux sur la decoupe noire
     const Colour menuAccent (0xff8ee06a);   // pastille des en-tetes de menu (vert PICKLE)
 
     const char* const valueIds[] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "gate", "octave" };
     constexpr int numValueIds = 8;
-}
-
-//==============================================================================
-// POTARDS : repere creme arrondi (de 0,42 a 0,90 du rayon), lumiere fixe en haut a gauche
-//==============================================================================
-bool PickleKnob::hitTest (int x, int y)
-{
-    const auto c = getLocalBounds().toFloat().getCentre();
-    return c.getDistanceFrom ({ (float) x, (float) y }) <= getWidth() * 0.5f;
-}
-
-void PickleKnobLookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, int h,
-                                              float pos, float startAngle, float endAngle, Slider&)
-{
-    const auto c = Rectangle<float> ((float) x, (float) y, (float) w, (float) h).getCentre();
-    const float R = (float) jmin (w, h) * 0.5f;
-    const float a = startAngle + pos * (endAngle - startAngle);
-    const Point<float> dir (std::sin (a), -std::cos (a));
-    const Point<float> p0 = c + dir * (0.42f * R), p1 = c + dir * (0.86f * R);
-    const float lw = jmax (1.4f, 0.062f * R);
-    Path line; line.startNewSubPath (p0); line.lineTo (p1);
-    g.setColour (Colours::black.withAlpha (0.45f));
-    g.strokePath (line, PathStrokeType (lw * 1.15f, PathStrokeType::curved, PathStrokeType::rounded),
-                  AffineTransform::translation (R * 0.010f, R * 0.014f));
-    const float lightFacing = 0.5f + 0.5f * std::cos (a + MathConstants<float>::pi * 0.25f);
-    g.setColour (Colour (0xfff2f2ee).withMultipliedBrightness (0.92f + 0.08f * lightFacing));
-    g.strokePath (line, PathStrokeType (lw, PathStrokeType::curved, PathStrokeType::rounded));
-}
-
-//==============================================================================
-// PETIT POTARD (filmstrip)
-//==============================================================================
-namespace { constexpr float filmMin = -135.0f, filmMax = 135.0f; }     // course du filmstrip (potard.json)
-
-FilmKnob::FilmKnob (RangedAudioParameter& p, Image strip, int n)
-    : param (p), source (std::move (strip)), numFrames (jmax (2, n)),
-      attachment (p, [this] (float v) { target = param.convertTo0to1 (v); }, nullptr)
-{
-    attachment.sendInitialUpdate();
-    setMouseCursor (MouseCursor::PointingHandCursor);
-}
-
-bool FilmKnob::hitTest (int x, int y)
-{
-    const auto c = getLocalBounds().toFloat().getCentre();
-    return c.getDistanceFrom ({ (float) x, (float) y }) <= getWidth() * 0.5f;
-}
-
-void FilmKnob::setNormalised (float v, bool inGesture)
-{
-    target = jlimit (0.0f, 1.0f, v);
-    const float plain = param.convertFrom0to1 (target);
-    if (inGesture) attachment.setValueAsPartOfGesture (plain);
-    else           attachment.setValueAsCompleteGesture (plain);
-    if (onUserChange) onUserChange();
-}
-
-void FilmKnob::mouseDown (const MouseEvent& e)
-{
-    if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; }
-    dragging = true; lastY = e.position.y;
-    attachment.beginGesture();
-}
-
-void FilmKnob::mouseDrag (const MouseEvent& e)
-{
-    if (! dragging) return;
-    const float range = 160.0f * (e.mods.isShiftDown() ? 5.0f : 1.0f);   // Maj = reglage fin
-    const float dy = e.position.y - lastY; lastY = e.position.y;
-    setNormalised (target - dy / range, true);
-}
-
-void FilmKnob::mouseUp (const MouseEvent&) { if (dragging) attachment.endGesture(); dragging = false; }
-void FilmKnob::mouseDoubleClick (const MouseEvent& e) { if (! e.mods.isPopupMenu()) setNormalised (param.getDefaultValue(), false); }
-void FilmKnob::mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) { setNormalised (target + w.deltaY * 0.05f, false); }
-
-void FilmKnob::rebuildFrames (int px)
-{
-    frames.clear();
-    if (! source.isValid() || px <= 0) return;
-    const int fs = source.getWidth();
-    frames.reserve ((size_t) numFrames);
-    for (int i = 0; i < numFrames; ++i)
-    {
-        const auto f = source.getClippedImage ({ 0, i * fs, fs, fs });
-        frames.push_back (px >= fs ? f.createCopy() : f.rescaled (px, px, Graphics::highResamplingQuality));
-    }
-}
-
-void FilmKnob::compose (float pos)
-{
-    if (frames.empty()) return;
-    const int px = frames[0].getWidth();
-    if (! shown.isValid() || shown.getWidth() != px) shown = Image (Image::ARGB, px, px, true);
-    shown.clear (shown.getBounds());
-    Graphics g (shown);
-    const float step = 1.0f / (float) (numFrames - 1);               // ~2,1 deg entre deux images
-    const float span = blurSpan / (filmMax - filmMin);               // flou en fraction de course
-    const int n = jlimit (1, 16, (int) std::ceil (span / step) + 1);
-    for (int k = 0; k < n; ++k)
-    {
-        const float t = n > 1 ? (float) k / (float) (n - 1) : 0.0f;
-        const float p = jlimit (0.0f, 1.0f, pos - blurDir * span * t);
-        const int idx = jlimit (0, numFrames - 1, roundToInt (p * (float) (numFrames - 1)));
-        g.setOpacity (1.0f / (float) (k + 1));                         // moyenne progressive exacte
-        g.drawImageAt (frames[(size_t) idx], 0, 0);
-    }
-}
-
-void FilmKnob::tick (float sc)
-{
-    const int px = roundToInt ((float) getWidth() * sc);
-    if (px > 0 && (needRescale || std::abs (sc - framesScale) > 0.01f || frames.empty() || frames[0].getWidth() != jmin (px, source.getWidth())))
-    {
-        rebuildFrames (px);
-        framesScale = sc; needRescale = false; drawnPos = -1.0f;
-    }
-    const float pos = target;
-    if (lastPos < 0.0f) lastPos = pos;
-    const float deg = (pos - lastPos) * (filmMax - filmMin);        // angle parcouru depuis l'image precedente
-    lastPos = pos;
-    if (std::abs (deg) > 1.0e-4f) blurDir = deg > 0.0f ? 1.0f : -1.0f;
-    blurSpan = jmax (jmin (std::abs (deg), 40.0f), blurSpan * 0.6f);
-    if (blurSpan < 0.5f) blurSpan = 0.0f;
-    if (std::abs (pos - drawnPos) > 1.0e-4f || blurSpan != drawnSpan)
-    {
-        compose (pos);
-        drawnPos = pos; drawnSpan = blurSpan;
-        repaint();
-    }
-}
-
-void FilmKnob::paint (Graphics& g)
-{
-    if (! shown.isValid()) return;
-    g.setOpacity (1.0f);
-    g.setImageResamplingQuality (Graphics::highResamplingQuality);
-    g.drawImage (shown, getLocalBounds().toFloat());
 }
 
 //==============================================================================
@@ -212,19 +64,16 @@ void LeverSwitch::tick (double now)
 
 void LeverSwitch::paint (Graphics& g)
 {
-    if (! strip.isValid()) return;
-    const int fs = strip.getWidth();
-    const int row = 2 - shownFrame;                         // bande : haut / milieu / bas
+    const auto& img = images[jlimit (0, 2, shownFrame)];
+    if (! img.isValid()) return;
     g.setImageResamplingQuality (Graphics::highResamplingQuality);
-    // meme rectangle de destination pour les trois images : la rondelle et l'ecrou ne bougent pas
-    g.drawImage (strip, 0, 0, getWidth(), getHeight(), 0, row * fs, fs, fs);
+    // meme rectangle de destination pour les trois images (fenetre 74 x 148 px du fond) : aucun decalage
+    g.drawImage (img, getLocalBounds().toFloat());
 }
 
 bool LeverSwitch::hitTest (int x, int y)
 {
-    const auto c = getLocalBounds().toFloat().getCentre();
-    const float r = (float) getWidth() * (layout::togR / layout::togS);
-    return std::abs ((float) x - c.x) <= r * 1.15f && std::abs ((float) y - c.y) <= r * 1.6f;
+    return getLocalBounds().reduced (getWidth() / 10, 0).contains (x, y);
 }
 
 void LeverSwitch::moveTo (int nf)
@@ -262,21 +111,15 @@ FootSwitchArea::FootSwitchArea (RangedAudioParameter& p)
 bool FootSwitchArea::hitTest (int x, int y)
 {
     const auto c = getLocalBounds().toFloat().getCentre();
-    return c.getDistanceFrom ({ (float) x, (float) y }) <= (float) getWidth() * (layout::footR * 1.35f / layout::fsS);
+    return c.getDistanceFrom ({ (float) x, (float) y }) <= (float) getHeight() * 0.5f;     // hexagone : cercle inscrit
 }
 
 void FootSwitchArea::paint (Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    if (ledLevel > 0.003f && reflection.isValid())
-    {
-        g.setOpacity (ledLevel);
-        g.drawImage (reflection, b);
-        g.setOpacity (1.0f);
-    }
     if (pressed)
     {
-        const float r = b.getWidth() * (layout::footR / layout::fsS) * 0.98f;
+        const float r = b.getHeight() * (layout::footR / layout::fsRect.getHeight());
         const auto c = b.getCentre();
         g.setColour (Colours::black.withAlpha (0.25f));
         g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
@@ -304,64 +147,46 @@ void FootSwitchArea::mouseUp (const MouseEvent& e)
 //==============================================================================
 PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p),
-      crunchKnob   (*p.apvts.getParameter ("crunch"),
-                    ImageCache::getFromMemory (BinaryData::small_knob_strip_png, BinaryData::small_knob_strip_pngSize), 128),
-      scoopKnob    (*p.apvts.getParameter ("scoop"),
-                    ImageCache::getFromMemory (BinaryData::small_knob_strip_png, BinaryData::small_knob_strip_pngSize), 128),
       octaveSwitch (*p.apvts.getParameter ("octave"), true),
       footswitch   (*p.apvts.getParameter ("active"))
 {
     background = ImageCache::getFromMemory (BinaryData::background_png, BinaryData::background_pngSize);
-    glow       = ImageCache::getFromMemory (BinaryData::glow_yellow_png, BinaryData::glow_yellow_pngSize);
-    glowOct    = ImageCache::getFromMemory (BinaryData::glow_yellow_oct_png, BinaryData::glow_yellow_oct_pngSize);
-    pickleGlow = ImageCache::getFromMemory (BinaryData::pickle_glow_png, BinaryData::pickle_glow_pngSize);
-    ledOn      = ImageCache::getFromMemory (BinaryData::led_on_png, BinaryData::led_on_pngSize);
-    footswitch.reflection = ImageCache::getFromMemory (BinaryData::fs_refl_png, BinaryData::fs_refl_pngSize);
-    const auto strip = ImageCache::getFromMemory (BinaryData::toggle_strip_png, BinaryData::toggle_strip_pngSize);
+    ledGlow    = ImageCache::getFromMemory (BinaryData::led_bypass_on_glow_png, BinaryData::led_bypass_on_glow_pngSize);
+    octGlow    = ImageCache::getFromMemory (BinaryData::led_octave_on_glow_png, BinaryData::led_octave_on_glow_pngSize);
+    pickleGlow = ImageCache::getFromMemory (BinaryData::pickle_glow_green_png, BinaryData::pickle_glow_green_pngSize);
+    octaveSwitch.images[0] = ImageCache::getFromMemory (BinaryData::octave_switch_bottom_png, BinaryData::octave_switch_bottom_pngSize);
+    octaveSwitch.images[1] = ImageCache::getFromMemory (BinaryData::octave_switch_mid_png, BinaryData::octave_switch_mid_pngSize);
+    octaveSwitch.images[2] = ImageCache::getFromMemory (BinaryData::octave_switch_top_png, BinaryData::octave_switch_top_pngSize);
     labelFace   = Typeface::createSystemTypefaceFor (BinaryData::PoppinsMedium_ttf, BinaryData::PoppinsMedium_ttfSize);
     boldFace    = Typeface::createSystemTypefaceFor (BinaryData::PoppinsBold_ttf, BinaryData::PoppinsBold_ttfSize);
     lightFace   = Typeface::createSystemTypefaceFor (BinaryData::PoppinsLight_ttf, BinaryData::PoppinsLight_ttfSize);
     regularFace = Typeface::createSystemTypefaceFor (BinaryData::PoppinsRegular_ttf, BinaryData::PoppinsRegular_ttfSize);
     menuLnf.f = { regularFace, labelFace, boldFace };
     glowPc = NineHandsGlow::percent (JucePlugin_Name);
-    if (auto xml = XmlDocument::parse (String::fromUTF8 (BinaryData::NineHandsLogo_svg, BinaryData::NineHandsLogo_svgSize)))
-        logo = Drawable::createFromSVG (*xml);
-    buildPrint();
 
-    // index des commandes = learnDef du processeur (0-2 potards, 3 crunch, 4 scoop, 5 footswitch, 6 octave)
-    rightClickFwd.callback = [this] (Component* c)
+    // 5 potards nh::Knob (skill potards-nine-hands-dsp) : calques Knobsmith du design v017, course -135 / +135 deg.
+    // Index des commandes = learnDef du processeur (0-2 grands potards, 3 crunch, 4 scoop, 5 footswitch, 6 octave)
+    nh::Knob::Layers sets[2];
+    sets[0].crown     = ImageCache::getFromMemory (BinaryData::pickle_couronne_png,   BinaryData::pickle_couronne_pngSize);
+    sets[0].cap       = ImageCache::getFromMemory (BinaryData::pickle_centre_png,     BinaryData::pickle_centre_pngSize);
+    sets[0].marker    = ImageCache::getFromMemory (BinaryData::pickle_indicateur_png, BinaryData::pickle_indicateur_pngSize);
+    sets[0].highlight = ImageCache::getFromMemory (BinaryData::pickle_reflet_png,     BinaryData::pickle_reflet_pngSize);
+    sets[1].crown     = ImageCache::getFromMemory (BinaryData::scoop_couronne_png,    BinaryData::scoop_couronne_pngSize);
+    sets[1].cap       = ImageCache::getFromMemory (BinaryData::scoop_centre_png,      BinaryData::scoop_centre_pngSize);
+    sets[1].marker    = ImageCache::getFromMemory (BinaryData::scoop_indicateur_png,  BinaryData::scoop_indicateur_pngSize);
+    sets[1].highlight = ImageCache::getFromMemory (BinaryData::scoop_reflet_png,      BinaryData::scoop_reflet_pngSize);
+    for (int i = 0; i < PickleAudioProcessor::numRamped; ++i)
     {
-        int idx = -1;
-        for (int i = 0; i < PickleAudioProcessor::numKnobs; ++i)
-            if (c == &knobs[i]) idx = i;
-        showContextMenu (idx);
-    };
-
-    for (int i = 0; i < PickleAudioProcessor::numKnobs; ++i)
-    {
-        auto& s = knobs[i];
-        s.setSliderStyle (Slider::RotaryHorizontalVerticalDrag);
-        s.setTextBoxStyle (Slider::NoTextBox, false, 0, 0);
-        s.setRotaryParameters (rotStart, rotEnd, true);
-        s.setMouseDragSensitivity (220);
-        s.setDoubleClickReturnValue (true, 5.0);
-        s.setLookAndFeel (&lnf);
-        s.setMouseCursor (MouseCursor::PointingHandCursor);
-        s.addMouseListener (&rightClickFwd, false);
-        s.onDragStart = [this] { proc.currentPreset = -1; };
-        addAndMakeVisible (s);
-        knobAtt[i] = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, PickleAudioProcessor::knobId (i), s);
+        nh::Knob::Style st;
+        st.shadowOffset = { 0.0f, 0.0f };          // ombres cuites dans le fond
+        knobs[i] = std::make_unique<nh::Knob> (*proc.apvts.getParameter (PickleAudioProcessor::rampedId (i)), sets[layout::knobSet[i]], st);
+        knobs[i]->setMouseCursor (MouseCursor::PointingHandCursor);
+        knobs[i]->onRightClick = [this, i] (const MouseEvent&) { showContextMenu (i); };
+        knobs[i]->onUserChange = [this] { proc.currentPreset = -1; };
+        addAndMakeVisible (*knobs[i]);
     }
 
-    crunchKnob.onRightClick = [this] { showContextMenu (3); };
-    scoopKnob.onRightClick  = [this] { showContextMenu (4); };
-    for (auto* k : { &crunchKnob, &scoopKnob })
-    {
-        k->onUserChange = [this] { proc.currentPreset = -1; };
-        addAndMakeVisible (*k);
-    }
     octaveSwitch.onRightClick = [this] { showContextMenu (6); };
-    octaveSwitch.strip = strip;
     octaveSwitch.onUserChange = [this] { proc.currentPreset = -1; };
     addAndMakeVisible (octaveSwitch);
     footswitch.onRightClick = [this] { showContextMenu (5); };
@@ -373,7 +198,6 @@ PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     lastMidiCount = proc.midiCounter.load();
     ledLevel = proc.rawAt (PickleAudioProcessor::rActive) > 0.5f ? 1.0f : 0.0f;
     octLedLevel = (ledLevel > 0.5f && roundToInt (proc.rawAt (PickleAudioProcessor::rOctave)) != 0) ? 1.0f : 0.0f;
-    footswitch.ledLevel = ledLevel * glowAmt();
 
     // Taille par defaut = taille minimale (impossible de reduire en dessous), proportions bloquees
     const int defaultW = roundToInt ((float) defaultH * baseW / baseH);
@@ -393,7 +217,6 @@ PickleAudioProcessorEditor::~PickleAudioProcessorEditor()
 {
     PopupMenu::dismissAllActiveMenus();
     stopTimer();
-    for (auto& s : knobs) { s.removeMouseListener (&rightClickFwd); s.setLookAndFeel (nullptr); }
 }
 
 //==============================================================================
@@ -437,35 +260,32 @@ void PickleAudioProcessorEditor::rebuildCaches (float sc)
     const int pw = roundToInt ((float) w * sc), ph = roundToInt ((float) h * sc);
     bgScaled = (pw >= background.getWidth()) ? background : background.rescaled (pw, ph, Graphics::highResamplingQuality);
     const float s = (float) h / baseH;
-    const int gpx = roundToInt (layout::glowRect.getWidth() * s * sc);
-    glowS    = (gpx >= glow.getWidth())    ? glow    : glow.rescaled (gpx, gpx, Graphics::highResamplingQuality);
-    glowOctS = (gpx >= glowOct.getWidth()) ? glowOct : glowOct.rescaled (gpx, gpx, Graphics::highResamplingQuality);
+    auto fit = [s, sc] (const Image& src, Rectangle<float> r)        // jamais d'agrandissement des calques importes
+    {
+        const int pw2 = roundToInt (r.getWidth() * s * sc), ph2 = roundToInt (r.getHeight() * s * sc);
+        return (! src.isValid() || pw2 >= src.getWidth()) ? src : src.rescaled (pw2, ph2, Graphics::highResamplingQuality);
+    };
+    ledGlowS    = fit (ledGlow, layout::glowRect);
+    octGlowS    = fit (octGlow, layout::octGlowRect);
+    pickleGlowS = fit (pickleGlow, layout::pickleGlowRect);
     repaint();
 }
 
 void PickleAudioProcessorEditor::resized()
 {
     // anti-gel : jamais de setSize ici ; les limites du constrainer suffisent
-    for (int i = 0; i < PickleAudioProcessor::numKnobs; ++i)
+    for (int i = 0; i < PickleAudioProcessor::numRamped; ++i)
     {
-        const auto c = layout::knobPos[i]; const float r = layout::knobR[i];
-        knobs[i].setBounds (scaled ({ c.x - r, c.y - r, r * 2.0f, r * 2.0f }));
+        const auto c = layout::knobPos[i]; const float d = layout::knobDraw[i] * 0.5f;   // carre de dessin (800 px -> 792 visibles)
+        knobs[i]->setBounds (scaled ({ c.x - d, c.y - d, d * 2.0f, d * 2.0f }));
     }
-    // inverseurs : le sprite (rondelle + levier + ombre) est carre et centre sur la rondelle
-    auto lever = [this] (LeverSwitch& l, Point<float> c)
     {
-        const float hs = layout::togS * 0.5f;
+        // fenetre de l'inverseur en pixels entiers : les trois images y sont dessinees a l'identique
         const float s = (float) getHeight() / baseH;
-        // bornes en pixels entiers, carrees, centrees au demi-pixel pres : les trois images y sont dessinees a l'identique
-        const int side = roundToInt (layout::togS * s);
-        l.setBounds (roundToInt ((c.x - hs) * s), roundToInt ((c.y - hs) * s), side, side);
-    };
-    const float sr = layout::smallKnobR;
-    crunchKnob.setBounds (scaled ({ layout::crunchPos.x - sr, layout::crunchPos.y - sr, sr * 2.0f, sr * 2.0f }));
-    scoopKnob.setBounds  (scaled ({ layout::scoopPos.x - sr,  layout::scoopPos.y - sr,  sr * 2.0f, sr * 2.0f }));
-    lever (octaveSwitch, layout::octavePos);
-    const float fr = layout::fsS * 0.5f;
-    footswitch.setBounds (scaled ({ layout::fsPos.x - fr, layout::fsPos.y - fr, fr * 2.0f, fr * 2.0f }));
+        const auto w = layout::octSwitchWin;
+        octaveSwitch.setBounds (roundToInt (w.getX() * s), roundToInt (w.getY() * s), roundToInt (w.getWidth() * s), roundToInt (w.getHeight() * s));
+    }
+    footswitch.setBounds (scaled (layout::fsRect));
     resizeSettle = 4;
 }
 
@@ -551,11 +371,6 @@ void PickleAudioProcessorEditor::timerCallback()
         useSoftwareRenderer(); repaint();
     }
 
-    {
-        const float sc = forcedScale > 0.0f ? forcedScale : (cacheScale > 0.0f ? cacheScale : physicalScale());
-        crunchKnob.tick (sc);
-        scoopKnob.tick (sc);
-    }
     octaveSwitch.tick (now);
 
     int changed = -1, numChanged = 0;
@@ -567,10 +382,8 @@ void PickleAudioProcessorEditor::timerCallback()
     const int pcount = proc.presetCounter.load();
     if (pcount != lastPresetCounter) { lastPresetCounter = pcount; numChanged = 0; }
     if (numChanged == 1) { lastChanged = changed; showStatus(); learnLineUntil = 0.0; }
-    for (int i = 0; i < PickleAudioProcessor::numKnobs; ++i)
-        if (knobs[i].isMouseButtonDown()) { lastChanged = i; showStatus(); learnLineUntil = 0.0; }
-    if (crunchKnob.isDragging()) { lastChanged = 3; showStatus(); learnLineUntil = 0.0; }
-    if (scoopKnob.isDragging())  { lastChanged = 4; showStatus(); learnLineUntil = 0.0; }
+    for (int i = 0; i < PickleAudioProcessor::numRamped; ++i)
+        if (knobs[i]->isDragging()) { lastChanged = i; showStatus(); learnLineUntil = 0.0; }
 
     const int lt = proc.learnTarget.load();
     const int learned = proc.lastLearned.exchange (-1);
@@ -594,7 +407,7 @@ void PickleAudioProcessorEditor::timerCallback()
     // La ligne d'etat remplace le nom du preset tout de suite et le nom revient ~2,5 s apres le dernier reglage.
     statusAlpha = now < statusUntil ? 1.0f : 0.0f;
 
-    // LED jaune + PICKLE vert = effet actif ; LED d'octave = octave en service (Fat ou Bright) et effet actif
+    // LED verte + PICKLE vert = effet actif ; LED d'octave = octave en service (Fat ou Bright) et effet actif
     const bool on = proc.rawAt (PickleAudioProcessor::rActive) > 0.5f;
     ledLevel += ((on ? 1.0f : 0.0f) - ledLevel) * (on ? 0.45f : 0.28f);
     if (ledLevel < 0.003f) ledLevel = 0.0f;
@@ -602,10 +415,8 @@ void PickleAudioProcessorEditor::timerCallback()
     if (std::abs (ledLevel - drawnLed) > 0.004f)
     {
         drawnLed = ledLevel;
-        footswitch.ledLevel = ledLevel * glowAmt();
         askRepaint (scaled (layout::glowRect));
         askRepaint (scaled (layout::pickleGlowRect));
-        footswitch.repaint();
     }
     const bool octOn = on && roundToInt (proc.rawAt (PickleAudioProcessor::rOctave)) != 0;
     octLedLevel += ((octOn ? 1.0f : 0.0f) - octLedLevel) * (octOn ? 0.45f : 0.28f);
@@ -633,108 +444,35 @@ void PickleAudioProcessorEditor::timerCallback()
 }
 
 //==============================================================================
-// Serigraphie vectorielle : construite une fois en chemins (unites du plugin), remplie a l'echelle de la fenetre
+// Lumieres (design v017) : surcalques « lentille allumee + halo » des LED et PICKLE vert, en fondu.
+// Glow intensity (clic droit) dose le halo ; la lentille allumee reste pleine.
 //==============================================================================
-static Path textPath (const layout::Txt& t, const Typeface::Ptr& face)
-{
-    const Font font (FontOptions (face).withPointHeight (t.em));
-    const String s (t.s);
-    float total = 0.0f;
-    for (int i = 0; i < s.length(); ++i)
-        total += GlyphArrangement::getStringWidth (font, String::charToString (s[i])) + (i > 0 ? t.track : 0.0f);
-    const float base = (font.getAscent() - font.getDescent()) * 0.5f;
-    GlyphArrangement ga;
-    float x = -total * 0.5f;
-    for (int i = 0; i < s.length(); ++i)
-    {
-        const String ch = String::charToString (s[i]);
-        ga.addLineOfText (font, ch, x, base);
-        x += GlyphArrangement::getStringWidth (font, ch) + t.track;
-    }
-    Path p; ga.createPath (p);
-    p.applyTransform (AffineTransform::rotation (-t.rot * MathConstants<float>::pi / 180.0f).translated (t.x, t.y));
-    return p;
-}
-
-void PickleAudioProcessorEditor::buildPrint()
-{
-    printPath.clear();
-    auto faceOf = [this] (int f) { return f == 1 ? boldFace : (f == 2 ? lightFace : labelFace); };
-    for (const auto& t : layout::texts) printPath.addPath (textPath (t, faceOf (t.font)));
-    for (const auto& k : layout::ticks)
-    {
-        Path seg; seg.startNewSubPath (k.x0, k.y0); seg.lineTo (k.x1, k.y1);
-        Path stroked;
-        PathStrokeType (k.w, PathStrokeType::curved, PathStrokeType::rounded).createStrokedPath (stroked, seg);
-        printPath.addPath (stroked);
-    }
-    picklePath = textPath (layout::pickleText, faceOf (layout::pickleText.font));
-}
-
-void PickleAudioProcessorEditor::drawPrint (Graphics& g)
-{
-    const float lv = ledLevel;
-    g.setColour (inkCream);
-    g.fillPath (printPath);
-    g.setColour (inkCream.interpolatedWith (pickleLit, lv));
-    g.fillPath (picklePath);
-    if (lv > 0.003f)
-    {
-        const auto b = picklePath.getBounds();
-        ColourGradient core (Colour (0xffe4ffd6).withAlpha (0.55f * lv), b.getCentreX(), b.getY() + b.getHeight() * 0.35f,
-                             pickleEdge.withAlpha (0.0f), b.getCentreX(), b.getBottom(), false);
-        g.setGradientFill (core);
-        g.fillPath (picklePath);
-        g.setColour (pickleEdge.withAlpha (0.55f * lv));
-        g.strokePath (picklePath, PathStrokeType (0.9f));
-    }
-    if (logo != nullptr)
-    {
-        const auto vb = logo->getDrawableBounds();
-        const float w = layout::logoW, h = w * vb.getHeight() / jmax (1.0f, vb.getWidth());
-        logo->drawWithin (g, { layout::logoPos.x - w * 0.5f, layout::logoPos.y - h * 0.5f, w, h }, RectanglePlacement::centred, 0.92f);
-    }
-}
-
 void PickleAudioProcessorEditor::drawGlows (Graphics& g)
 {
-    // lumieres sur la facade (calques alpha precalcules), SOUS la serigraphie et les lentilles : jamais de texte masque
-    auto layer = [&] (float level, const Image& img, Rectangle<float> r)
+    auto layer = [&] (float level, const Image& img, Rectangle<float> r, Point<float> lens)
     {
         if (level <= 0.003f || ! img.isValid()) return;
-        g.setOpacity (level * glowAmt()); g.drawImage (img, r); g.setOpacity (1.0f);   // halos : clic droit > Glow intensity
-    };
-    layer (ledLevel, glowS.isValid() ? glowS : glow, layout::glowRect);
-    layer (octLedLevel, glowOctS.isValid() ? glowOctS : glowOct, layout::octGlowRect);
-    layer (ledLevel, pickleGlow, layout::pickleGlowRect);              // halo vert de PICKLE
-}
-
-void PickleAudioProcessorEditor::drawLeds (Graphics& g)
-{
-    auto one = [&] (Point<float> c, float level)
-    {
-        if (level <= 0.003f) return;
-        const float hs = layout::ledS * 0.5f;
-        if (ledOn.isValid()) { g.setOpacity (level); g.drawImage (ledOn, { c.x - hs, c.y - hs, hs * 2.0f, hs * 2.0f }); }
+        const float gl = glowAmt();
+        g.setOpacity (level * gl); g.drawImage (img, r);
+        if (gl < 0.999f && lens.x > 0.0f)
+        {
+            Graphics::ScopedSaveState ss (g);
+            const float lr = layout::ledVisibleR;
+            g.reduceClipRegion (Rectangle<float> (lens.x - lr, lens.y - lr, lr * 2.0f, lr * 2.0f).getSmallestIntegerContainer());
+            g.setOpacity (level * (1.0f - gl)); g.drawImage (img, r);
+        }
         g.setOpacity (1.0f);
-        const float hr = 20.0f;
-        ColourGradient halo (ledYellow.withAlpha (0.28f * level * glowAmt()), c.x, c.y, ledYellow.withAlpha (0.0f), c.x + hr, c.y, true);
-        halo.addColour (0.4, ledYellow.withAlpha (0.07f * level * glowAmt()));
-        g.setGradientFill (halo);
-        g.fillEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f);
     };
-    one (layout::ledPos, ledLevel);
-    one (layout::octLedPos, octLedLevel);
+    layer (ledLevel,    ledGlowS.isValid()    ? ledGlowS    : ledGlow,    layout::glowRect,       layout::ledPos);
+    layer (octLedLevel, octGlowS.isValid()    ? octGlowS    : octGlow,    layout::octGlowRect,    layout::octLedPos);
+    layer (ledLevel,    pickleGlowS.isValid() ? pickleGlowS : pickleGlow, layout::pickleGlowRect, { -1.0f, -1.0f });
 }
 
 void PickleAudioProcessorEditor::drawStatus (Graphics& g)
 {
-    // pastille unique : fond + contour (la ligne d'etat remplace la barre de presets, sans fondu croise)
+    // ecran unique : la ligne d'etat remplace la barre de presets, sans fondu croise
+    // la decoupe noire de l'ecran est cuite dans le fond : seul le texte est dessine
     const auto r = barRect;
-    g.setColour (panel.withAlpha (0.80f));
-    g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
-    g.setColour (Colour (0xff8fb07e).withAlpha (hoverZone != 0 && statusAlpha <= 0.0f ? 0.65f : 0.40f));
-    g.drawRoundedRectangle (r.reduced (0.6f), r.getHeight() * 0.5f, 1.2f);
     const float a = statusAlpha;
     if (a <= 0.0f) return;
     g.setFont (Font (FontOptions (labelFace).withHeight (barFont)));
@@ -747,7 +485,7 @@ void PickleAudioProcessorEditor::drawPresetBar (Graphics& g)
     const float a = 1.0f - statusAlpha;                 // la barre de presets revient quand la ligne d'etat s'efface
     if (a <= 0.0f) return;
     const auto r = barRect;
-    const float aw = 34.0f;
+    const float aw = 30.0f;
     auto arrow = [&] (Rectangle<float> ar, bool left, bool hot)
     {
         Path p; const auto c = ar.getCentre(); const float sz = 5.5f;
@@ -775,11 +513,9 @@ void PickleAudioProcessorEditor::paint (Graphics& g)
     const float s = (float) getHeight() / baseH;
     g.addTransform (AffineTransform::scale (s));
     g.setImageResamplingQuality (Graphics::mediumResamplingQuality);
+    drawGlows (g);
     drawStatus (g);
     drawPresetBar (g);
-    drawGlows (g);
-    drawPrint (g);
-    drawLeds (g);
 }
 
 //==============================================================================
@@ -788,8 +524,8 @@ void PickleAudioProcessorEditor::paint (Graphics& g)
 static int presetZoneAt (Point<float> p)
 {
     if (! presetRect.contains (p)) return 0;
-    if (p.x < presetRect.getX() + 34.0f) return 1;
-    if (p.x > presetRect.getRight() - 34.0f) return 3;
+    if (p.x < presetRect.getX() + 30.0f) return 1;
+    if (p.x > presetRect.getRight() - 30.0f) return 3;
     return 2;
 }
 

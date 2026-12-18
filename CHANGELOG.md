@@ -1,5 +1,15 @@
 # StrongPickle – historique des modifications
 
+## 1.9.0 (18 déc. 2026) — en attente de validation
+- Demande : dossier d'intégration « Strong_Pickle_JUCE.zip » (design v017 : peau de cornichon à gouttes, potards Knobsmith « Pickle » et « Pickle Scoop », inverseur OCTAVE en capsule, LED vertes, PICKLE vert, écran noir) à intégrer dans le VST.
+- Fond 1235 x 1800 du design (textes, logo, jacks, footswitch, ombres cuits) ; positions et tailles reprises telles quelles (Layout.h réécrit, tools/make_art.py rangé dans tools/legacy_v1).
+- Les 5 potards en nh::Knob (calques Knobsmith : couronne, centre, indicateur tournent ; reflet fixe masqué par couronne + centre ; flou de mouvement), course -135 / +135° ; SCOOP à gauche, CRUNCH à droite comme sur le design.
+- Inverseur OCTAVE : 3 images complètes (FAT / off / BRIGHT) dans la même fenêtre, passage par le milieu ~55 ms.
+- LED bypass et octave : surcalques lentille + halo verts en fondu ; PICKLE vert quand l'effet est actif ; Glow intensity dose les halos, lentilles toujours pleines.
+- Écran : barre de presets et ligne d'état dans la découpe noire, texte vert Poppins 20, sans fondu croisé.
+- Footswitch : bouton assombri à l'appui (cuit dans le fond).
+- Anciens fichiers retirés : glow_yellow*, pickle_glow, led_on, fs_refl, toggle_strip, small_knob_strip ; logo vectoriel plus dessiné (cuit).
+
 ## 1.8.0 (18 déc. 2026)
 - Demande : « applique toutes tes recommandations » (comparatif GitHub / NAS du 18 déc.) : fusion de GitHub 1.7.0 et de la 1.6.0 du NAS (9 déc.).
 - Repris du NAS : CRUNCH et SCOOP en petits potards continus (CRUNCH de 0 à 100 kΩ, 8,2 kΩ au milieu ; SCOOP en courbe logarithmique ; lissage sans clic ; compensation de volume jusqu'à -7 dB), presets d'usine et presets utilisateur convertis, projets enregistrés convertis (knobsVersion 2).

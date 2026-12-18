@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(StrongPickle VERSION 1.8.0)
+project(StrongPickle VERSION 1.9.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,7 +31,12 @@ endif()
 
 # visuel integre au plugin (aucun fichier externe a l'execution)
 juce_add_binary_data(StrongPickleAssets SOURCES
-  background.png toggle_strip.png small_knob_strip.png glow_yellow.png glow_yellow_oct.png pickle_glow.png led_on.png fs_refl.png Poppins-Medium.ttf Poppins-Bold.ttf Poppins-Light.ttf Poppins-Regular.ttf NineHandsLogo.svg)
+  background.png
+  ui/pickle_couronne.png ui/pickle_centre.png ui/pickle_reflet.png ui/pickle_indicateur.png
+  ui/scoop_couronne.png ui/scoop_centre.png ui/scoop_reflet.png ui/scoop_indicateur.png
+  ui/led_bypass_on_glow.png ui/led_octave_on_glow.png ui/pickle_glow_green.png
+  ui/octave_switch_top.png ui/octave_switch_mid.png ui/octave_switch_bottom.png
+  Poppins-Medium.ttf Poppins-Bold.ttf Poppins-Light.ttf Poppins-Regular.ttf)
 set_target_properties(StrongPickleAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 juce_add_plugin(StrongPickle
