@@ -1,7 +1,6 @@
 # StrongPickle – historique des modifications
 
 ## 1.9.0 (18 déc. 2026) — validée (« publie »)
-- Demande : dossier d'intégration « Strong_Pickle_JUCE.zip » (design v017 : peau de cornichon à gouttes, potards Knobsmith « Pickle » et « Pickle Scoop », inverseur OCTAVE en capsule, LED vertes, PICKLE vert, écran noir) à intégrer dans le VST.
 - Fond 1235 x 1800 du design (textes, logo, jacks, footswitch, ombres cuits) ; positions et tailles reprises telles quelles (Layout.h réécrit, tools/make_art.py rangé dans tools/legacy_v1).
 - Les 5 potards en nh::Knob (calques Knobsmith : couronne, centre, indicateur tournent ; reflet fixe masqué par couronne + centre ; aucun flou de mouvement, règle du 18 déc. ; bords nets à l’échelle physique Windows), course -135 / +135° ; SCOOP à gauche, CRUNCH à droite comme sur le design.
 - Inverseur OCTAVE : 3 images complètes (FAT / off / BRIGHT) dans la même fenêtre, passage par le milieu ~55 ms.
@@ -12,14 +11,13 @@
 - Anciens fichiers retirés : glow_yellow*, pickle_glow, led_on, fs_refl, toggle_strip, small_knob_strip ; logo vectoriel plus dessiné (cuit).
 
 ## 1.8.0 (18 déc. 2026)
-- Demande : « applique toutes tes recommandations » (comparatif GitHub / NAS du 18 déc.) : fusion de GitHub 1.7.0 et de la 1.6.0 du NAS (9 déc.).
+- Fusion de GitHub 1.7.0 et de la 1.6.0 du NAS (9 déc.).
 - Repris du NAS : CRUNCH et SCOOP en petits potards continus (CRUNCH de 0 à 100 kΩ, 8,2 kΩ au milieu ; SCOOP en courbe logarithmique ; lissage sans clic ; compensation de volume jusqu'à -7 dB), presets d'usine et presets utilisateur convertis, projets enregistrés convertis (knobsVersion 2).
 - Repris de GitHub : menus du menu final (Settings > Noise gate, Learn: Bypass en dernier, Default size, Glow 25-100 %), taille minimale de la fenêtre, footswitch MIDI à verrouillage fixe, pas de chargement de preset par Program Change.
 - Version 1.8.0 : deux versions différentes portaient le numéro 1.6.0 (GitHub et NAS).
 - À savoir : une automation REAPER de CRUNCH ou SCOOP enregistrée avant la 1.6 (interrupteur) se lit maintenant comme un potard (valeur 1 = 10).
 
 ## 1.6.0 (9 déc. 2026)
-Demande : « le crunch et le scoop doivent être des petits potards pour les régler et non pas des switch, voici en pièce jointe (Pickle_Scoop.zip), code l'audio pour que les potards correspondent parfaitement au rendu attendu ».
 - CRUNCH et SCOOP : petits potards à la place des inverseurs, avec le potard fourni (filmstrip Knobsmith « Pickle Scoop », 128 images, -135 / +135°, lumière en haut à gauche à 45°) ; flou de mouvement pendant la rotation ; graduations crème, ombre de contact et ombre portée à 45° vers le bas à droite dans le fond.
 - Audio continu : CRUNCH = résistance à courbe log 0 → 100 k en série avec les diodes des deux étages d'écrêtage (0 = classique compressé, midi = 8,2 k = ancien inverseur en haut, 10 = fuzz brute), niveau rattrapé au-delà de midi (−7 dB à fond) ; SCOOP = tone stack interpolé (0 = médiums plats 12 k / 47 k, midi = classique 39 k / 22 k, 10 = creux profond 22 nF / 2,2 nF), Filter toujours actif ; réglages lissés, sans clic.
 - Paramètres crunch / scoop 0-10 (affichés en %), MIDI Learn continu (CC 14 bits, pédale d'expression) ; anciens projets et presets utilisateur convertis au même son (bas = 0 / 50 %, haut = 50 / 100 %) ; presets d'usine inchangés à l'oreille.
