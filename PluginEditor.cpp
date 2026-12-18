@@ -651,7 +651,7 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
     menu.addSeparator();
     PopupMenu settings;
     const int gNow = jlimit (0, 3, roundToInt (proc.rawAt (PickleAudioProcessor::rGate)));
-    const char* gateNames[4] = { "Off (default)", "Light", "Medium", "Strong" };
+    const char* gateNames[4] = { "Off", "Light (default)", "Medium", "Strong" };
     settings.addSectionHeader ("Noise gate");
     for (int i = 0; i < 4; ++i) NineHandsMenu::addItem (settings, 50 + i, gateNames[i], i == 0 ? NineHandsMenu::icoDot : NineHandsMenu::icoGate, true, gNow == i);
     menu.addSubMenu ("Settings", settings);

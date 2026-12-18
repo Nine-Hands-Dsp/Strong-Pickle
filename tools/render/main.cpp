@@ -138,11 +138,11 @@ int main (int argc, char** argv)
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
             std::printf ("%s\n", f.getFullPathName().toRawUTF8());
         };
-        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v1.9.0", NineHandsMenu::icoPedal,
+        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v1.9.1", NineHandsMenu::icoPedal,
                 { { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true },
                   { "Load user preset", false, true, false, true }, { "Save user preset", false, true, false, true }, { "", true },
                   { "Noise gate", false, true, false, true }, { "Settings", false, true, false, true }, { "MIDI", false, true, false, true },
-                  { "", true }, { "Strong Pickle v1.9.0  NINE HANDS | DSP", false, false, false, false } }, 2);
+                  { "", true }, { "Strong Pickle v1.9.1  NINE HANDS | DSP", false, false, false, false } }, 2);
         render ("pickle_menu_knob", "Crunch", "MIDI: not assigned", NineHandsMenu::icoKnob,
                 { { "MIDI Learn: Crunch", false, false, false, true }, { "Clear MIDI: Crunch", false, false, false, false }, { "", true },
                   { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true } }, 0);

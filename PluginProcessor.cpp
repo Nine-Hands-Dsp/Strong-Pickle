@@ -101,7 +101,7 @@ AudioProcessorValueTreeState::ParameterLayout PickleAudioProcessor::createLayout
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "active", 1 }, "Footswitch", true));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "midiFsMode", 1 }, "MIDI Footswitch Mode",
                                                          StringArray { "Latching (127 / 0)", "Momentary (toggle)" }, 0));
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "gate", 1 }, "Noise Gate", gateNames(), 0));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "gate", 1 }, "Noise Gate", gateNames(), 1));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "octave", 1 }, "Octave", octaveNames(), d.octave));
     return { p.begin(), p.end() };
 }
