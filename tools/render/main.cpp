@@ -77,14 +77,14 @@ int main (int argc, char** argv)
         proc.setParamValue ("octave", 0.0f); pump (10); cap ("anim_3_octave_off");
     }
 
-    // v1.6 : petits potards CRUNCH / SCOOP en mouvement (GIF de controle : lent, rapide, tres rapide, arret)
+    // v1.9 : les 5 potards nh::Knob en mouvement (GIF de controle : lent, rapide, tres rapide, arret)
     {
         ped->setScaledHeight (900); ped->forceRenderScale (2.0f);
         proc.applyFactoryPreset (0); pump (10);
         int n = 0;
         auto cap = [&]
         {
-            auto img = ed->createComponentSnapshot ({ 40, 270, 538, 110 }, true, 2.0f);
+            auto img = ed->createComponentSnapshot ({ 80, 60, 457, 320 }, true, 1.0f);
             File f (out + "/knob_" + String (n++).paddedLeft ('0', 4) + ".png"); f.deleteFile();
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
         };
@@ -94,6 +94,7 @@ int main (int argc, char** argv)
             {
                 const float v = from + (to - from) * (float) i / (float) frames;
                 proc.setParamValue ("crunch", v); proc.setParamValue ("scoop", 10.0f - v);
+                proc.setParamValue ("loudness", v); proc.setParamValue ("sustain", 10.0f - v); proc.setParamValue ("filter", v);
                 MessageManager::getInstance()->runDispatchLoopUntil (34);
                 cap();
             }
@@ -137,11 +138,11 @@ int main (int argc, char** argv)
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
             std::printf ("%s\n", f.getFullPathName().toRawUTF8());
         };
-        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v1.6.0", NineHandsMenu::icoPedal,
+        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v1.9.0", NineHandsMenu::icoPedal,
                 { { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true },
                   { "Load user preset", false, true, false, true }, { "Save user preset", false, true, false, true }, { "", true },
                   { "Noise gate", false, true, false, true }, { "Settings", false, true, false, true }, { "MIDI", false, true, false, true },
-                  { "", true }, { "Strong Pickle v1.6.0  NINE HANDS | DSP", false, false, false, false } }, 2);
+                  { "", true }, { "Strong Pickle v1.9.0  NINE HANDS | DSP", false, false, false, false } }, 2);
         render ("pickle_menu_knob", "Crunch", "MIDI: not assigned", NineHandsMenu::icoKnob,
                 { { "MIDI Learn: Crunch", false, false, false, true }, { "Clear MIDI: Crunch", false, false, false, false }, { "", true },
                   { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true } }, 0);

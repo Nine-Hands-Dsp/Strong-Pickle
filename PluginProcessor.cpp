@@ -34,6 +34,12 @@ const PicklePreset& PickleAudioProcessor::getFactoryPreset (int i)
     return factoryPresets[(size_t) jlimit (0, getNumFactoryPresets() - 1, i)];
 }
 
+const char* PickleAudioProcessor::rampedId (int i)
+{
+    static const char* ids[numRamped] = { "loudness", "sustain", "filter", "crunch", "scoop" };
+    return ids[jlimit (0, numRamped - 1, i)];
+}
+
 const char* PickleAudioProcessor::knobId (int i)
 {
     static const char* ids[numKnobs] = { "loudness", "sustain", "filter" };
