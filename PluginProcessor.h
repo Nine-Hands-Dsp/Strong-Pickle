@@ -15,7 +15,7 @@ struct PicklePreset
 {
     const char* name;
     float loudness, sustain, filter;   // 0..10 comme sur la pedale
-    int   crunch, scoop;               // 0 = bas (classique), 1 = haut
+    float crunch, scoop;               // v1.6 : petits potards 0..10 (crunch 0 / scoop 5 = Swollen Pickle classique)
     int   octave = 0;                  // 0 = off, 1 = Fat, 2 = Bright (v1.4, inverseur 3 positions)
 };
 
@@ -84,13 +84,15 @@ public:
     std::atomic<int> lastMidiCC { -1 }, lastMidiValue { 0 }, lastMidiProgram { -1 }, midiCounter { 0 };
 
     enum MidiMap { ccLoudness = 20, ccSustain = 21, ccFilter = 22, ccCrunch = 23, ccScoop = 24, ccBypassFs = 25, ccOctave = 26 };
-    static constexpr int numKnobs = 3;
+    static constexpr int numKnobs = 3;              // grands potards (LOUDNESS, SUSTAIN, FILTER)
+    static constexpr int numSmallKnobs = 2;         // v1.6 : petits potards CRUNCH, SCOOP (comme sur la Swollen Pickle MkII)
+    static constexpr int numRamped = numKnobs + numSmallKnobs;   // commandes continues (MIDI, pedale d'expression)
     static const char* knobId (int i);
 
     // MIDI Learn : toutes les commandes de la facade (meme ordre que la file anti-gel queuedId)
     enum LearnType { learnContinuous, learnToggle, learnFootswitch };
     struct LearnDef { const char* id; const char* name; int defaultCC; int type; };   // defaultCC : ancienne table d'usine, sert seulement a reconnaitre les anciens projets jamais modifies (rien n'est assigne d'office)
-    static constexpr int numLearn = 7;              // 0-2 potards, 3 crunch, 4 scoop, 5 footswitch, 6 octave
+    static constexpr int numLearn = 7;              // 0-2 potards, 3 crunch, 4 scoop (potards depuis la v1.6), 5 footswitch, 6 octave
     static const LearnDef& learnDef (int i);
     std::atomic<int> ccMap[numLearn];
     std::atomic<int> learnTarget { -1 };
@@ -119,7 +121,7 @@ private:
         juce::int64 lastTime = 0;
         int   msb = -1;
         float lo = 1.0f, hi = 0.0f;
-    } ramps[numKnobs];
+    } ramps[numRamped];
     juce::int64 sampleClock = 0;
     int prevFsCC[numLearn] {};
     std::atomic<int> pendingPreset { -1 };

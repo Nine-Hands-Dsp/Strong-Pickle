@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 2 else None
 OUT = sys.argv[-1]
-VERSION = "1.5.3"
+VERSION = "1.6.0"
 TMP = os.path.dirname(os.path.abspath(OUT))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 
@@ -140,13 +140,14 @@ def table(rows, widths, header=True, small=False):
 
 # ---------- donnees (identiques au code livre : PluginProcessor.cpp) ----------
 FACTORY = [  # nom, loudness, sustain, filter, crunch, scoop, octave
-    ("Classic Pickle",       5.0, 5.0, 5.0, 0, 0, 0), ("Siamese Dream",        5.0, 7.0, 5.5, 0, 0, 0),
-    ("Smooth Low Fuzz",      6.0, 2.5, 5.0, 0, 0, 0), ("Sputter Zone",         5.5, 5.0, 5.5, 0, 0, 0),
-    ("Open Crunch",          4.5, 6.0, 6.0, 1, 0, 0), ("Scooped Power Chords", 5.0, 7.0, 5.0, 0, 1, 0),
-    ("Dark Wool",            6.0, 6.0, 2.0, 0, 0, 0), ("Bright Lead",          5.0, 8.5, 7.5, 1, 0, 0),
-    ("Amp Pusher",           8.0, 1.5, 6.5, 1, 0, 0), ("Bass Pickle",          5.0, 4.0, 3.5, 0, 0, 0),
-    ("Doom Sludge",          6.0, 10.0, 3.0, 0, 1, 0), ("7 Words",              5.0, 6.0, 6.0, 1, 0, 0),
-    ("Octave Lead",          5.0, 7.5, 6.5, 0, 0, 1)]
+    # v1.6 : crunch / scoop = petits potards 0..10 (crunch 0 / scoop 5 = classique)
+    ("Classic Pickle",       5.0, 5.0, 5.0, 0.0, 5.0, 0), ("Siamese Dream",        5.0, 7.0, 5.5, 0.0, 5.0, 0),
+    ("Smooth Low Fuzz",      6.0, 2.5, 5.0, 0.0, 5.0, 0), ("Sputter Zone",         5.5, 5.0, 5.5, 0.0, 5.0, 0),
+    ("Open Crunch",          4.5, 6.0, 6.0, 5.0, 5.0, 0), ("Scooped Power Chords", 5.0, 7.0, 5.0, 0.0, 10.0, 0),
+    ("Dark Wool",            6.0, 6.0, 2.0, 0.0, 5.0, 0), ("Bright Lead",          5.0, 8.5, 7.5, 5.0, 5.0, 0),
+    ("Amp Pusher",           8.0, 1.5, 6.5, 5.0, 5.0, 0), ("Bass Pickle",          5.0, 4.0, 3.5, 0.0, 5.0, 0),
+    ("Doom Sludge",          6.0, 10.0, 3.0, 0.0, 10.0, 0), ("7 Words",              5.0, 6.0, 6.0, 5.0, 5.0, 0),
+    ("Octave Lead",          5.0, 7.5, 6.5, 0.0, 5.0, 1)]
 FACT_DESC = {
  "en": ["Both switches down, all knobs at noon: the classic three-knob Swollen Pickle.",
         "The guitars of Smashing Pumpkins' <i>Siamese Dream</i>: Billy Corgan recorded almost all its fuzz through a late-'70s op-amp Big Muff, more compressed than the transistor versions. Sustain at 2 o'clock, tone just past noon, mids barely scooped, compressed fuzz, volume matched to your clean sound. Double the rhythm part and pan it hard left / right.",
@@ -161,18 +162,18 @@ FACT_DESC = {
         "Sustain full, scooped and dark: an endless wall for slow, heavy riffs.",
         "The intro riff of Deftones' <i>7 Words</i> (<i>Adrenaline</i>, 1995): choppy, chunky and aggressive, but crisp and precise, as reviews of the record describe it. Sustain just past noon, Filter slightly bright, Crunch up for a more open, articulate attack, mids kept (Scoop down). Play it palm-muted and tight, into a high-gain amp.",
         "Octave switch up (Fat), in the spirit of the Fulltone Ultimate Octave: high sustain and a slightly bright filter. Play single notes on the neck pickup, above the 12th fret, for the ring-modulator-like octave-up; chords turn into a gnarly, glitchy fuzz."],
- "fr": ["Les deux inverseurs en bas, tous les potards à midi : la Swollen Pickle classique à trois potards.",
+ "fr": ["Crunch à 0, Scoop à midi, tous les autres potards à midi : la Swollen Pickle classique.",
         "Les guitares de <i>Siamese Dream</i> des Smashing Pumpkins : Billy Corgan a enregistré presque toutes les fuzz de l'album avec un Big Muff op-amp de la fin des années 70, plus compressé que les versions à transistors. Sustain vers 14 h, tone à peine au-dessus de midi, médiums juste un peu creusés, fuzz compressée, volume au niveau du son clair. Doublez la rythmique et panotez-la gauche / droite.",
         "Sustain vers 9 h : la fuzz lisse et ronde, juste avant la zone qui crachote.",
         "Sustain à midi, là où la pédale d'origine crachote le plus : les notes se cassent en s'éteignant.",
-        "Inverseur Crunch en haut : une fuzz plus ouverte, plus granuleuse et plus dynamique, un peu plus forte.",
-        "Inverseur Scoop en haut et beaucoup de sustain : médiums bien creusés pour des power chords énormes.",
+        "Crunch à midi : une fuzz plus ouverte, plus granuleuse et plus dynamique, un peu plus forte.",
+        "Scoop à fond et beaucoup de sustain : médiums bien creusés pour des power chords énormes.",
         "Filter baissé : une fuzz épaisse, laineuse et sombre, avec un grave énorme.",
-        "Beaucoup de sustain, filter brillant et Crunch en haut : un solo qui passe devant le mix.",
-        "Peu de fuzz et beaucoup de volume, Crunch en haut : pour pousser un ampli déjà saturé, comme le font des producteurs metal avec la Swollen Pickle.",
+        "Beaucoup de sustain, filter brillant et Crunch à midi : un solo qui passe devant le mix.",
+        "Peu de fuzz et beaucoup de volume, Crunch à midi : pour pousser un ampli déjà saturé, comme le font des producteurs metal avec la Swollen Pickle.",
         "Sustain modéré et filter plus sombre : le grave d'une basse (ou d'une guitare accordée bas) reste rond et plein.",
         "Sustain à fond, médiums creusés et son sombre : un mur sans fin pour les riffs lents et lourds.",
-        "Le riff d'intro de <i>7 Words</i> de Deftones (<i>Adrenaline</i>, 1995) : haché, épais et agressif, mais net et précis, comme le décrivent les critiques de l'album. Sustain juste après midi, Filter un peu brillant, Crunch en haut pour une attaque plus ouverte et articulée, médiums gardés (Scoop en bas). Jouez-le en palm mute, bien serré, dans un ampli à fort gain.",
+        "Le riff d'intro de <i>7 Words</i> de Deftones (<i>Adrenaline</i>, 1995) : haché, épais et agressif, mais net et précis, comme le décrivent les critiques de l'album. Sustain juste après midi, Filter un peu brillant, Crunch à midi pour une attaque plus ouverte et articulée, médiums gardés (Scoop à midi). Jouez-le en palm mute, bien serré, dans un ampli à fort gain.",
         "Inverseur Octave en haut (Fat), dans l'esprit de la Fulltone Ultimate Octave : beaucoup de sustain et un filter un peu brillant. Jouez des notes seules au micro manche, au-delà de la 12e case, pour l'octave au-dessus aux accents de modulateur en anneau ; les accords deviennent une fuzz rugueuse et chaotique."]}
 def pc(v): return f"{round(v * 10)} %"
 SW = {"en": ("down", "up"), "fr": ("bas", "haut")}
@@ -236,7 +237,7 @@ T = {
  bar_cap="Screen and preset bar.",
  pre_t="8. Presets",
  pre=["Use the arrows of the preset bar, click its name, right-click anywhere, or use the preset menu of your DAW. Right-click &gt; <b>Save user preset</b> stores up to 9 presets of your own."],
- fac_hdr=["PC", "Preset", "Loud. / Sust. / Filter (%)", "Crunch · Scoop · Octave", "Description"],
+ fac_hdr=["PC", "Preset", "Loud. / Sust. / Filter (%)", "Crunch / Scoop (%) · Octave", "Description"],
  tips_t="9. Tips",
  tips=["In Reaper place Strong Pickle <b>before</b> your amp simulator (for example before Ampire, followed by Impulse for the cab), with a clean or slightly crunchy amp, as you would with the real pedal.",
        "For a 7-string in G or lower tunings, keep Sustain under noon and Filter slightly down: the low strings stay defined instead of sputtering. Above noon, palm mutes turn into a wall.",
@@ -255,18 +256,19 @@ T = {
  intro_t="1. Présentation",
  intro=["<b>STRONG PICKLE</b> est un plugin NINE HANDS | DSP inspiré de la <b>Way Huge Swollen Pickle Jumbo Fuzz MkIII</b> (WM41, série « Smalls »), une fuzz de la famille Big Muff connue pour son grave énorme, sa réserve de volume considérable et ses crachotements à mi-course du potard Sustain.",
         "Depuis la version 1.1, le circuit est reproduit <b>composant par composant</b> et résolu à chaque échantillon (méthode de Newton sur les tensions des nœuds, sur-échantillonnage x4) : étage d'entrée à 2N3904, diviseur Sustain, deux étages d'écrêtage à 2N3904 (contre-réaction 470 k, condensateur Miller 330 pF, diodes 1N914 en série avec un condensateur de 1 µF entre collecteur et base, liaisons 150 nF / 100 nF sur 10 k : le grave est réduit avant l'écrêtage, la fuzz reste définie au lieu de baver), tone stack passif Filter, étage de sortie et Loudness. Rien n'est ajouté par-dessus : le gain, le grain carré, la dissymétrie, la façon dont les notes s'éteignent et crachotent viennent des transistors et des condensateurs eux-mêmes. Les valeurs de liaison et de tonalité donnent le grave de la voix « jumbo » de la Pickle.",
+        "Les deux réglages <b>CRUNCH</b> et <b>SCOOP</b> sont de petits potards, comme sur la Swollen Pickle MkII : ils règlent en continu la compression de la fuzz et le creux de médiums.",
         "Strong Pickle ajoute un inverseur <b>OCTAVE</b> que la pédale d'origine n'a pas, reproduit d'après le circuit d'octave de la <b>Fulltone Ultimate Octave</b> (descendante de la Foxx Tone Machine) : un déphaseur attaque deux diodes Schottky qui redressent le signal en double alternance, avant la fuzz, avec ses deux voix Fat et Bright."],
  inst_t="2. Installation",
- inst=[("Windows", "Téléchargez l'artefact <b>StrongPickle-VST3-Windows</b> dans l'onglet Actions du dépôt GitHub Nine-Hands-Dsp/strong-pickle-, décompressez-le et copiez le dossier <b>Strong Pickle.vst3</b> dans <b>C:\\Program Files\\Common Files\\VST3</b>."),
-       ("macOS", "Téléchargez <b>StrongPickle-VST3-macOS</b>, décompressez-le et copiez <b>Strong Pickle.vst3</b> dans <b>~/Bibliothèque/Audio/Plug-Ins/VST3</b>. Si macOS le bloque, tapez <b>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Strong\\ Pickle.vst3</b> dans le Terminal. Le binaire est universel (Apple Silicon et Intel)."),
+ inst=[("Windows", "Compilez le projet sur votre PC (NineHands Compilateur, ou double-clic sur <b>COMPILER_Windows.bat</b> à la racine du projet), puis copiez le dossier <b>Strong Pickle.vst3</b> obtenu dans <b>C:\\Program Files\\Common Files\\VST3</b>."),
+       ("macOS", "Compilez le projet avec <b>COMPILER_macOS.command</b> (Xcode et CMake), puis copiez <b>Strong Pickle.vst3</b> dans <b>~/Bibliothèque/Audio/Plug-Ins/VST3</b>. Si macOS le bloque, tapez <b>xattr -cr ~/Library/Audio/Plug-Ins/VST3/Strong\\ Pickle.vst3</b> dans le Terminal. Le binaire est universel (Apple Silicon et Intel)."),
        ("Reaper", "Options &gt; Préférences &gt; Plug-ins &gt; VST &gt; <b>Re-scan</b>. Le plugin apparaît sous le nom <b>Strong Pickle (NINE HANDS | DSP)</b>. Pour le piloter avec des footswitchs et pédales d'expression MIDI, la piste doit recevoir le MIDI du contrôleur (armement ou monitoring d'entrée, entrée MIDI réglée sur votre appareil, par exemple la M-Vave Chocolate Plus).")],
  ov_t="3. Vue d'ensemble de l'interface",
  ov_rows=[["#", "Commande", "Rôle"],
    ["1", "LOUDNESS", "Volume de sortie. Glisser vers le haut / le bas, molette, double-clic = midi, clic droit = MIDI Learn (valable pour toutes les commandes)."],
    ["2", "SUSTAIN", "Quantité de fuzz (18 à 62 dB de gain)."],
    ["3", "FILTER", "Tonalité : sombre et gras à gauche, brillant et fin à droite."],
-   ["4", "Inverseur CRUNCH", "En bas = classique (lisse, compressé), en haut = ouvert, plus granuleux et plus fort."],
-   ["5", "Inverseur SCOOP", "En bas = voix classique, en haut = médiums bien creusés."],
+   ["4", "Petit potard CRUNCH", "À gauche = classique (lisse, compressé), vers la droite = de plus en plus ouvert, granuleux et fort."],
+   ["5", "Petit potard SCOOP", "À gauche = médiums plats, à midi = voix classique, à droite = médiums bien creusés."],
    ["6", "Barre de presets / ligne d'état", "Au repos : flèches = preset usine précédent / suivant, clic sur le nom = menu des presets. Pendant un réglage : valeur en direct de la commande."],
    ["7", "PICKLE", "S'allume en vert quand l'effet est actif."],
    ["8", "LED", "Jaune = effet actif, éteinte = bypass."],
@@ -279,11 +281,11 @@ T = {
  ctl=[("SUSTAIN", "Règle le gain du circuit, de <b>18 dB</b> au minimum à <b>62 dB</b> au maximum (les chiffres de la fiche Way Huge). C'est un diviseur entre l'étage d'entrée et le premier étage d'écrêtage. Le gain monte vite en début de course : vers 8 – 10 h, la fuzz est ronde et encore dynamique ; vers midi, les deux étages d'écrêtage sont pleinement attaqués (fuzz carrée) ; au-delà, c'est un mur de sustain dense. Le niveau suit votre jeu et les notes s'éteignent naturellement, sans pompage."),
       ("FILTER", "Le tone stack passif de la famille Big Muff, avec ses vraies valeurs : une branche passe-bas (39 k / 10 nF), une branche passe-haut (4 nF / 22 k) et le potentiomètre Filter de 100 k entre les deux. Tout à gauche, le grave gonfle et les aigus tombent ; tout à droite, le grave s'amincit et le grain ressort ; vers midi, les deux branches se rejoignent et laissent le creux de médiums typique."),
       ("LOUDNESS", "Courbe audio : 0 = coupé, midi environ 4 à 5 dB au-dessus du signal en bypass avec Sustain et Filter à midi, et jusqu'à +12 dB de plus en haut de course : l'énorme réserve de volume de la pédale. Un limiteur de sécurité garde la sortie sous 0 dBFS."),
-      ("Inverseur CRUNCH", "Change la compression des étages d'écrêtage. <b>En bas</b> (classique) : les diodes sont directement dans la boucle de contre-réaction et limitent franchement : fuzz dense, beaucoup de sustain. <b>En haut</b> : une résistance de 8,2 k est mise en série avec les diodes, les étages montent beaucoup plus haut avant qu'elles n'agissent : une fuzz plus ouverte, plus granuleuse et plus dynamique, avec des crêtes plus franches et environ 2 à 3 dB de niveau en plus."),
-      ("Inverseur SCOOP", "<b>En bas</b> : la voix classique, un creux d'environ 5 dB vers 800 Hz avec le Filter à midi. <b>En haut</b> : le tone stack prend des valeurs plus écartées (22 nF et 2,2 nF), pour un creux de médiums profond d'environ 12 dB, idéal pour des power chords énormes. Les documents d'origine se contredisent sur le sens de l'inverseur Scoop ; le plugin suit le manuel Way Huge (le Scoop creuse les médiums)."),
-      ("Les deux inverseurs en bas", "C'est la Swollen Pickle classique à trois potards (preset 1, Classic Pickle)."),
+      ("Petit potard CRUNCH", "Comme sur la Swollen Pickle MkII, il règle la compression des étages d'écrêtage : c'est une résistance variable en série avec les diodes, à courbe logarithmique (0 à 100 k). <b>Tout à gauche</b> (classique) : les diodes sont directement dans la boucle de contre-réaction et limitent franchement : fuzz dense, lisse, beaucoup de sustain. <b>Vers midi</b> (8,2 k, l'ancien inverseur en haut) : les étages montent beaucoup plus haut avant que les diodes n'agissent : fuzz plus ouverte, plus granuleuse et plus dynamique, avec des crêtes plus franches. <b>Vers la droite</b> : les diodes n'agissent presque plus, les transistors saturent seuls : la fuzz la plus ouverte et la plus brute. Le niveau monte avec le Crunch, comme sur la pédale ; au-delà de midi, il est légèrement rattrapé pour rester utilisable."),
+      ("Petit potard SCOOP", "Comme sur la MkII (« classic mid-scoop or flat mid-frequency sweep »), il règle le creux de médiums du tone stack sans toucher au rôle du Filter. <b>Tout à gauche</b> : médiums plats (branches 12 k et 47 k, creux de moins de 1 dB) : le Filter balaie toujours du sombre au brillant, mais sans creux. <b>À midi</b> : la voix classique, un creux d'environ 6 dB vers 1 kHz avec le Filter à midi. <b>Tout à droite</b> : valeurs plus écartées (22 nF et 2,2 nF), creux profond d'environ 15 dB, idéal pour des power chords énormes. Les valeurs sont interpolées en continu : aucune marche, aucun clic quand on tourne."),
+      ("Crunch à 0 et Scoop à midi", "C'est la Swollen Pickle classique (preset 1, Classic Pickle). Les anciens projets et presets réglés avec les inverseurs s'ouvrent avec le même son : inverseur en bas = Crunch 0 / Scoop 50 %, inverseur en haut = Crunch 50 % / Scoop 100 %."),
       ("Inverseur OCTAVE", "Un inverseur à 3 positions avec les deux voix de la Fulltone Ultimate Octave (son inverseur Fat / Bright). <b>Milieu</b> : sans octave, la Swollen Pickle seule. <b>En haut, FAT</b> et <b>en bas, BRIGHT</b> : l'octave au-dessus. Entre l'étage d'entrée et le Sustain, un déphaseur (sorties collecteur et émetteur, légèrement déséquilibrées comme sur un vrai circuit) attaque deux diodes Schottky sur une charge commune : les deux alternances sont repliées vers le haut, la fréquence double (une octave au-dessus), puis la fuzz l'écrête. Le condensateur de liaison après le redresseur fait la voix : <b>Fat</b> = 15 nF, l'octave pleine avec son grave et un peu de la note d'origine ; <b>Bright</b> = 1 nF, une octave plus fine et plus perçante où la note d'origine disparaît presque. Le redresseur est calculé en sur-échantillonnage x4. Le résultat est le meilleur sur des notes seules, micro manche, au-delà de la 12e case ; les notes graves et les accords donnent une fuzz rugueuse aux accents de modulateur en anneau, et le seuil des diodes fait crachoter la fin des notes, comme sur la pédale. Le niveau est calé sur celui de la fuzz sans octave. Un clic dans la moitié haute de l'inverseur le monte d'un cran, dans la moitié basse le descend d'un cran.")],
- sw_cap="Inverseurs : les deux en bas (classique), Crunch en haut, Scoop en haut.",
+ sw_cap="Petits potards : classique (Crunch 0, Scoop 50 %), Crunch à 50 %, Scoop à 100 %.",
  oc_cap="Inverseur Octave : milieu (sans octave), haut (Fat), bas (Bright).",
  fs_t="5. Footswitch, LED et noise gate",
  fs=["<b>Footswitch</b> : il bascule dès l'appui et le bouton s'assombrit tant qu'on appuie. En bypass, le signal sec passe, aligné dans le temps sur la latence du sur-échantillonnage annoncée au DAW.",
@@ -294,7 +296,7 @@ T = {
  midi_intro=["Toutes les commandes se pilotent depuis un contrôleur MIDI (footswitchs, pédales d'expression, potards). Strong Pickle écoute tous les canaux MIDI. <b>Aucun CC n'est assigné d'office</b> : vous choisissez chacun avec le <b>MIDI Learn</b>, le plugin ne réagit donc jamais à un contrôleur que vous n'avez pas assigné vous-même."],
  midi_hdr=["Commande", "Assignation", "Type"],
  midi=[["Loudness", "MIDI Learn", "Continu (0-127 = toute la course)"], ["Sustain", "MIDI Learn", "Continu"], ["Filter", "MIDI Learn", "Continu"],
-       ["Crunch", "MIDI Learn", "Bascule : 64 ou plus = en haut"], ["Scoop", "MIDI Learn", "Bascule : 64 ou plus = en haut"],
+       ["Crunch", "MIDI Learn", "Continu"], ["Scoop", "MIDI Learn", "Continu"],
        ["Footswitch", "MIDI Learn", "À accrochage (127 = on / 0 = off) ou momentané (bascule à chaque appui)"],
        ["Octave", "MIDI Learn", "3 zones : 0-42 = off, 43-84 = Fat, 85-127 = Bright"]],
  learn=["<b>MIDI Learn</b> : clic droit sur une commande, choisissez <b>MIDI Learn: &lt;nom&gt; (CC n)</b> (<b>—</b> si rien n'est assigné), puis bougez la pédale d'expression ou appuyez sur le bouton MIDI. La ligne d'état affiche <b>MIDI LEARN: move a control for Sustain</b>, puis confirme pendant 2 secondes, par ex. <b>Sustain = CC 64</b>. Un CC déjà utilisé par une autre commande passe à la nouvelle. <b>Clear MIDI</b> retire une assignation ; clic droit &gt; MIDI &gt; <b>Clear all MIDI assignments</b> les retire toutes. Les assignations sont sauvegardées avec le projet. Les anciens projets restés sur l'ancienne table d'usine (CC 20 à 26, jamais modifiée) s'ouvrent sans assignation ; un projet où vous aviez changé au moins une assignation garde ses assignations.",
@@ -302,11 +304,11 @@ T = {
         "<b>Footswitch MIDI</b> : à accrochage (par défaut) ou momentané, clic droit &gt; Settings. <b>Program Change 1 à 13</b> : rappel des presets usine. Tous les paramètres sont aussi automatisables dans le DAW."],
  win_t="7. Fenêtre",
  win=["Strong Pickle utilise le format pédale simple d'Echoflex et de Doorn : elle ne peut jamais être réduite sous 60 %. Clic droit &gt; <b>Plugin size</b> : <b>60 %</b>, <b>75 %</b> ou <b>100 %</b> pour cette fenêtre, « (default) » indiquant la taille par défaut ; <b>Default size (new windows)</b> choisit la taille d'ouverture de toutes les nouvelles fenêtres de Strong Pickle (réglage commun à toutes les instances, enregistré sur l'ordinateur) et redimensionne aussitôt la fenêtre courante. La taille n'est pas sauvegardée avec le projet : à chaque ouverture, la fenêtre revient à la taille par défaut (60 % tant que vous n'en avez pas choisi une autre). Vous pouvez aussi tirer le coin en bas à droite jusqu'à 150 % (les proportions sont conservées).",
-      "La <b>barre de presets</b> et la <b>ligne d'état</b> partagent la même pastille. Au repos, elle affiche le preset en cours (ou <i>Edited</i>) et l'état du bypass. Dès qu'un réglage bouge (souris, molette, automation, MIDI), la ligne d'état prend sa place et affiche la valeur en direct (potards en %, par ex. <i>sustain 64 %</i>, <i>crunch up (open)</i>) ainsi que les messages du MIDI Learn ; elle s'efface 2,5 s après le dernier mouvement et la barre de presets revient. Un clic sur la pastille pendant que la ligne d'état est affichée fait revenir la barre de presets tout de suite."],
+      "La <b>barre de presets</b> et la <b>ligne d'état</b> partagent la même pastille. Au repos, elle affiche le preset en cours (ou <i>Edited</i>) et l'état du bypass. Dès qu'un réglage bouge (souris, molette, automation, MIDI), la ligne d'état prend sa place et affiche la valeur en direct (potards en %, par ex. <i>sustain 64 %</i>, <i>crunch 50 %</i>) ainsi que les messages du MIDI Learn ; elle remplace aussitôt le nom du preset (jamais les deux en même temps), s'efface 2,5 s après le dernier mouvement et la barre de presets revient. Un clic sur la pastille pendant que la ligne d'état est affichée fait revenir la barre de presets tout de suite."],
  bar_cap="La même pastille au repos (barre de presets) et pendant un réglage (ligne d\'état).",
  pre_t="8. Presets",
  pre=["Utilisez les flèches de la barre de presets, cliquez sur son nom, faites un clic droit n'importe où, ou passez par le menu de presets de votre DAW. Clic droit &gt; <b>Save user preset</b> enregistre jusqu'à 9 presets personnels."],
- fac_hdr=["PC", "Preset", "Loud. / Sust. / Filter (%)", "Crunch · Scoop · Octave", "Description"],
+ fac_hdr=["PC", "Preset", "Loud. / Sust. / Filter (%)", "Crunch / Scoop (%) · Octave", "Description"],
  tips_t="9. Conseils d'utilisation",
  tips=["Dans Reaper, placez Strong Pickle <b>avant</b> votre simulateur d'ampli (par exemple avant Ampire, suivi d'Impulse pour le baffle), avec un ampli clair ou légèrement crunch, comme avec la vraie pédale.",
        "Pour une 7 cordes en Sol ou des accordages plus bas, gardez le Sustain sous midi et le Filter un peu baissé : les cordes graves restent définies au lieu de crachoter. Au-delà de midi, les palm mutes deviennent un mur.",
@@ -315,7 +317,7 @@ T = {
  tech_t="10. Caractéristiques techniques",
  tech=[["Format", "VST3 (Windows 64 bits, macOS universel)"], ["Canaux", "Mono ou stéréo"],
        ["Latence", "32 échantillons (filtre de sur-échantillonnage), annoncée au DAW"], ["Gain", "18 à 62 dB (Sustain)"],
-       ["Filter", "tone stack passif 39 k / 10 nF et 4 nF / 22 k, pot 100 k ; Scoop : creux plus profond (environ −12 dB)"],
+       ["Filter", "tone stack passif 39 k / 10 nF et 4 nF / 22 k, pot 100 k"], ["Scoop", "petit potard : de médiums plats (12 k / 47 k) à la voix classique (39 k / 22 k, environ −6 dB) à midi, puis creux profond (22 nF / 2,2 nF, environ −15 dB)"], ["Crunch", "petit potard : résistance log de 0 à 100 k en série avec les diodes (midi = 8,2 k)"],
        ["Loudness", "coupé à +12 dB ; midi ≈ +4,5 dB au-dessus du bypass"],
        ["Traitement", "modèle du circuit composant par composant (2N3904, 1N914 ; Octave : déphaseur et redresseur Schottky), sur-échantillonnage x4, paramètres lissés"], ["Processeur", "environ 12 à 25 % d'un cœur à 48 kHz (stéréo), selon l'ordinateur"],
        ["MIDI", "tous les canaux ; MIDI Learn sur les 7 commandes (rien d'assigné par défaut), CC 14 bits, Program Change 1-13"],
@@ -353,7 +355,7 @@ def section(lang):
     f.append(P(t["pre_t"], "h1")); f += [P(x) for x in t["pre"]]
     rows = [t["fac_hdr"]]
     for i, (n, l, s, fi, cr, sc, oc) in enumerate(FACTORY):
-        rows.append([str(i + 1), "<b>" + n + "</b>", f"{round(l * 10)} / {round(s * 10)} / {round(fi * 10)}", f"{SW[lang][cr]} · {SW[lang][sc]} · {OC[lang][oc]}", FACT_DESC[lang][i]])
+        rows.append([str(i + 1), "<b>" + n + "</b>", f"{round(l * 10)} / {round(s * 10)} / {round(fi * 10)}", f"{round(cr * 10)} / {round(sc * 10)} · {OC[lang][oc]}", FACT_DESC[lang][i]])
     f.append(table(rows, [8 * mm, 26 * mm, 22 * mm, 24 * mm, W - 80 * mm], small=True))
     f.append(P(t["tips_t"], "h1")); f += bullets(t["tips"], "tip")
     f.append(KeepTogether([P(t["tech_t"], "h1"), table(t["tech"], [26 * mm, W - 26 * mm], header=False, small=True)])); f.append(Spacer(1, 4 * mm))

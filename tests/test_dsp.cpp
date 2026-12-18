@@ -72,21 +72,21 @@ int main()
     auto g = guitar (3.0);
     const double inDb = rmsDb (g, 0, g.size());
     printf ("guitare : %.1f dBFS RMS\n", inDb);
-    for (int cr = 0; cr < 2; ++cr)
-        for (float s : { 1.5f, 3.0f, 5.0f, 7.5f, 10.0f })
+    for (float cr : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })      // v1.6 : CRUNCH en potard 0..10
+        for (float s : { 1.5f, 5.0f, 10.0f })
         {
             Params q; q.sustain = s; q.crunch = cr; q.loudness = 5; q.filter = 5;
             auto o = run (q, g);
             float pk = 0; bool bad = false;
             for (auto v : o) { pk = std::max (pk, std::abs (v)); if (! std::isfinite (v)) bad = true; }
-            printf ("  crunch %d sustain %4.1f : %+5.1f dB / bypass, crete %.2f %s\n", cr, s, rmsDb (o, 0, o.size()) - inDb, pk, bad ? "NaN!" : "");
+            printf ("  crunch %4.1f sustain %4.1f : %+5.1f dB / bypass, crete %.2f %s\n", cr, s, rmsDb (o, 0, o.size()) - inDb, pk, bad ? "NaN!" : "");
         }
     // 3. scoop : reponse (fuzz forte -> spectre) ; tone : grave / aigu selon FILTER
-    for (int sc = 0; sc < 2; ++sc)
+    for (float sc : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })      // v1.6 : SCOOP en potard 0..10 (5 = classique)
         for (float f : { 0.0f, 5.0f, 10.0f })
         {
             Params q; q.sustain = 0; q.filter = f; q.scoop = sc; q.loudness = 5;
-            printf ("  scoop %d filter %4.1f : 100 Hz %+5.1f  400 Hz %+5.1f  800 Hz %+5.1f  2 kHz %+5.1f  5 kHz %+5.1f\n", sc, f,
+            printf ("  scoop %4.1f filter %4.1f : 100 Hz %+5.1f  400 Hz %+5.1f  800 Hz %+5.1f  2 kHz %+5.1f  5 kHz %+5.1f\n", sc, f,
                     sineGain (q, 100, 0.00003f), sineGain (q, 400, 0.00003f), sineGain (q, 800, 0.00003f), sineGain (q, 2000, 0.00003f), sineGain (q, 5000, 0.00003f));
         }
     // 3b. OCTAVE : note seule 196 Hz -> l'octave (392 Hz) domine, niveau proche de la fuzz sans octave

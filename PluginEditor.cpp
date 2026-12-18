@@ -59,6 +59,117 @@ void PickleKnobLookAndFeel::drawRotarySlider (Graphics& g, int x, int y, int w, 
 }
 
 //==============================================================================
+// PETIT POTARD (filmstrip)
+//==============================================================================
+namespace { constexpr float filmMin = -135.0f, filmMax = 135.0f; }     // course du filmstrip (potard.json)
+
+FilmKnob::FilmKnob (RangedAudioParameter& p, Image strip, int n)
+    : param (p), source (std::move (strip)), numFrames (jmax (2, n)),
+      attachment (p, [this] (float v) { target = param.convertTo0to1 (v); }, nullptr)
+{
+    attachment.sendInitialUpdate();
+    setMouseCursor (MouseCursor::PointingHandCursor);
+}
+
+bool FilmKnob::hitTest (int x, int y)
+{
+    const auto c = getLocalBounds().toFloat().getCentre();
+    return c.getDistanceFrom ({ (float) x, (float) y }) <= getWidth() * 0.5f;
+}
+
+void FilmKnob::setNormalised (float v, bool inGesture)
+{
+    target = jlimit (0.0f, 1.0f, v);
+    const float plain = param.convertFrom0to1 (target);
+    if (inGesture) attachment.setValueAsPartOfGesture (plain);
+    else           attachment.setValueAsCompleteGesture (plain);
+    if (onUserChange) onUserChange();
+}
+
+void FilmKnob::mouseDown (const MouseEvent& e)
+{
+    if (e.mods.isPopupMenu()) { if (onRightClick) onRightClick(); return; }
+    dragging = true; lastY = e.position.y;
+    attachment.beginGesture();
+}
+
+void FilmKnob::mouseDrag (const MouseEvent& e)
+{
+    if (! dragging) return;
+    const float range = 160.0f * (e.mods.isShiftDown() ? 5.0f : 1.0f);   // Maj = reglage fin
+    const float dy = e.position.y - lastY; lastY = e.position.y;
+    setNormalised (target - dy / range, true);
+}
+
+void FilmKnob::mouseUp (const MouseEvent&) { if (dragging) attachment.endGesture(); dragging = false; }
+void FilmKnob::mouseDoubleClick (const MouseEvent& e) { if (! e.mods.isPopupMenu()) setNormalised (param.getDefaultValue(), false); }
+void FilmKnob::mouseWheelMove (const MouseEvent&, const MouseWheelDetails& w) { setNormalised (target + w.deltaY * 0.05f, false); }
+
+void FilmKnob::rebuildFrames (int px)
+{
+    frames.clear();
+    if (! source.isValid() || px <= 0) return;
+    const int fs = source.getWidth();
+    frames.reserve ((size_t) numFrames);
+    for (int i = 0; i < numFrames; ++i)
+    {
+        const auto f = source.getClippedImage ({ 0, i * fs, fs, fs });
+        frames.push_back (px >= fs ? f.createCopy() : f.rescaled (px, px, Graphics::highResamplingQuality));
+    }
+}
+
+void FilmKnob::compose (float pos)
+{
+    if (frames.empty()) return;
+    const int px = frames[0].getWidth();
+    if (! shown.isValid() || shown.getWidth() != px) shown = Image (Image::ARGB, px, px, true);
+    shown.clear (shown.getBounds());
+    Graphics g (shown);
+    const float step = 1.0f / (float) (numFrames - 1);               // ~2,1 deg entre deux images
+    const float span = blurSpan / (filmMax - filmMin);               // flou en fraction de course
+    const int n = jlimit (1, 16, (int) std::ceil (span / step) + 1);
+    for (int k = 0; k < n; ++k)
+    {
+        const float t = n > 1 ? (float) k / (float) (n - 1) : 0.0f;
+        const float p = jlimit (0.0f, 1.0f, pos - blurDir * span * t);
+        const int idx = jlimit (0, numFrames - 1, roundToInt (p * (float) (numFrames - 1)));
+        g.setOpacity (1.0f / (float) (k + 1));                         // moyenne progressive exacte
+        g.drawImageAt (frames[(size_t) idx], 0, 0);
+    }
+}
+
+void FilmKnob::tick (float sc)
+{
+    const int px = roundToInt ((float) getWidth() * sc);
+    if (px > 0 && (needRescale || std::abs (sc - framesScale) > 0.01f || frames.empty() || frames[0].getWidth() != jmin (px, source.getWidth())))
+    {
+        rebuildFrames (px);
+        framesScale = sc; needRescale = false; drawnPos = -1.0f;
+    }
+    const float pos = target;
+    if (lastPos < 0.0f) lastPos = pos;
+    const float deg = (pos - lastPos) * (filmMax - filmMin);        // angle parcouru depuis l'image precedente
+    lastPos = pos;
+    if (std::abs (deg) > 1.0e-4f) blurDir = deg > 0.0f ? 1.0f : -1.0f;
+    blurSpan = jmax (jmin (std::abs (deg), 40.0f), blurSpan * 0.6f);
+    if (blurSpan < 0.5f) blurSpan = 0.0f;
+    if (std::abs (pos - drawnPos) > 1.0e-4f || blurSpan != drawnSpan)
+    {
+        compose (pos);
+        drawnPos = pos; drawnSpan = blurSpan;
+        repaint();
+    }
+}
+
+void FilmKnob::paint (Graphics& g)
+{
+    if (! shown.isValid()) return;
+    g.setOpacity (1.0f);
+    g.setImageResamplingQuality (Graphics::highResamplingQuality);
+    g.drawImage (shown, getLocalBounds().toFloat());
+}
+
+//==============================================================================
 // INVERSEUR
 //==============================================================================
 LeverSwitch::LeverSwitch (RangedAudioParameter& p, bool threePos)
@@ -193,8 +304,10 @@ void FootSwitchArea::mouseUp (const MouseEvent& e)
 //==============================================================================
 PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p),
-      crunchSwitch (*p.apvts.getParameter ("crunch")),
-      scoopSwitch  (*p.apvts.getParameter ("scoop")),
+      crunchKnob   (*p.apvts.getParameter ("crunch"),
+                    ImageCache::getFromMemory (BinaryData::small_knob_strip_png, BinaryData::small_knob_strip_pngSize), 128),
+      scoopKnob    (*p.apvts.getParameter ("scoop"),
+                    ImageCache::getFromMemory (BinaryData::small_knob_strip_png, BinaryData::small_knob_strip_pngSize), 128),
       octaveSwitch (*p.apvts.getParameter ("octave"), true),
       footswitch   (*p.apvts.getParameter ("active"))
 {
@@ -240,15 +353,17 @@ PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
         knobAtt[i] = std::make_unique<AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, PickleAudioProcessor::knobId (i), s);
     }
 
-    crunchSwitch.onRightClick = [this] { showContextMenu (3); };
-    scoopSwitch.onRightClick  = [this] { showContextMenu (4); };
-    octaveSwitch.onRightClick = [this] { showContextMenu (6); };
-    for (auto* l : { &crunchSwitch, &scoopSwitch, &octaveSwitch })
+    crunchKnob.onRightClick = [this] { showContextMenu (3); };
+    scoopKnob.onRightClick  = [this] { showContextMenu (4); };
+    for (auto* k : { &crunchKnob, &scoopKnob })
     {
-        l->strip = strip;
-        l->onUserChange = [this] { proc.currentPreset = -1; };
-        addAndMakeVisible (*l);
+        k->onUserChange = [this] { proc.currentPreset = -1; };
+        addAndMakeVisible (*k);
     }
+    octaveSwitch.onRightClick = [this] { showContextMenu (6); };
+    octaveSwitch.strip = strip;
+    octaveSwitch.onUserChange = [this] { proc.currentPreset = -1; };
+    addAndMakeVisible (octaveSwitch);
     footswitch.onRightClick = [this] { showContextMenu (5); };
     footswitch.onUserChange = [this] { proc.currentPreset = -1; };
     addAndMakeVisible (footswitch);
@@ -345,8 +460,9 @@ void PickleAudioProcessorEditor::resized()
         const int side = roundToInt (layout::togS * s);
         l.setBounds (roundToInt ((c.x - hs) * s), roundToInt ((c.y - hs) * s), side, side);
     };
-    lever (crunchSwitch, layout::crunchPos);
-    lever (scoopSwitch, layout::scoopPos);
+    const float sr = layout::smallKnobR;
+    crunchKnob.setBounds (scaled ({ layout::crunchPos.x - sr, layout::crunchPos.y - sr, sr * 2.0f, sr * 2.0f }));
+    scoopKnob.setBounds  (scaled ({ layout::scoopPos.x - sr,  layout::scoopPos.y - sr,  sr * 2.0f, sr * 2.0f }));
     lever (octaveSwitch, layout::octavePos);
     const float fr = layout::fsS * 0.5f;
     footswitch.setBounds (scaled ({ layout::fsPos.x - fr, layout::fsPos.y - fr, fr * 2.0f, fr * 2.0f }));
@@ -386,9 +502,7 @@ String PickleAudioProcessorEditor::buildStatusLine() const
     if (i < 0) return {};
     const String id = valueIds[i];
     const float v = proc.raw (valueIds[i]);
-    if (i < 3)            return id + "  " + String (roundToInt (v * 10.0f)) + " %";
-    if (id == "crunch")   return v > 0.5f ? "crunch up (open)" : "crunch down (classic)";
-    if (id == "scoop")    return v > 0.5f ? "scoop up (deep cut)" : "scoop down (classic)";
+    if (i < 5)            return id + "  " + String (roundToInt (v * 10.0f)) + " %";   // potards (CRUNCH / SCOOP depuis la v1.6)
     if (id == "octave")
     {
         const int o = roundToInt (v);
@@ -437,8 +551,11 @@ void PickleAudioProcessorEditor::timerCallback()
         useSoftwareRenderer(); repaint();
     }
 
-    crunchSwitch.tick (now);
-    scoopSwitch.tick (now);
+    {
+        const float sc = forcedScale > 0.0f ? forcedScale : (cacheScale > 0.0f ? cacheScale : physicalScale());
+        crunchKnob.tick (sc);
+        scoopKnob.tick (sc);
+    }
     octaveSwitch.tick (now);
 
     int changed = -1, numChanged = 0;
@@ -452,6 +569,8 @@ void PickleAudioProcessorEditor::timerCallback()
     if (numChanged == 1) { lastChanged = changed; showStatus(); learnLineUntil = 0.0; }
     for (int i = 0; i < PickleAudioProcessor::numKnobs; ++i)
         if (knobs[i].isMouseButtonDown()) { lastChanged = i; showStatus(); learnLineUntil = 0.0; }
+    if (crunchKnob.isDragging()) { lastChanged = 3; showStatus(); learnLineUntil = 0.0; }
+    if (scoopKnob.isDragging())  { lastChanged = 4; showStatus(); learnLineUntil = 0.0; }
 
     const int lt = proc.learnTarget.load();
     const int learned = proc.lastLearned.exchange (-1);
@@ -471,10 +590,9 @@ void PickleAudioProcessorEditor::timerCallback()
     if (mc != lastMidiCount) { lastMidiCount = mc; midiFlash = 8; }
     if (midiFlash > 0) --midiFlash;
 
-    const float target = now < statusUntil ? 1.0f : 0.0f;
-    statusAlpha += (target - statusAlpha) * (target > statusAlpha ? 0.45f : 0.30f);   // ~120 ms a l'apparition, ~300 ms au retour
-    if (statusAlpha < 0.005f) statusAlpha = 0.0f;
-    if (statusAlpha > 0.995f) statusAlpha = 1.0f;
+    // anti-scintillement (regle du 6 dec. 2026) : jamais les deux textes en meme temps, pas de fondu croise.
+    // La ligne d'etat remplace le nom du preset tout de suite et le nom revient ~2,5 s apres le dernier reglage.
+    statusAlpha = now < statusUntil ? 1.0f : 0.0f;
 
     // LED jaune + PICKLE vert = effet actif ; LED d'octave = octave en service (Fat ou Bright) et effet actif
     const bool on = proc.rawAt (PickleAudioProcessor::rActive) > 0.5f;
@@ -611,7 +729,7 @@ void PickleAudioProcessorEditor::drawLeds (Graphics& g)
 
 void PickleAudioProcessorEditor::drawStatus (Graphics& g)
 {
-    // pastille unique : fond + contour (la ligne d'etat et la barre de presets s'y relaient en fondu croise)
+    // pastille unique : fond + contour (la ligne d'etat remplace la barre de presets, sans fondu croise)
     const auto r = barRect;
     g.setColour (panel.withAlpha (0.80f));
     g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
@@ -771,7 +889,8 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
         // menu d'une commande (tronc commun) : en-tete, MIDI Learn, Clear MIDI, Cancel MIDI learn
         const int i = learnIdx;
         const String name = PickleAudioProcessor::learnDef (i).name;
-        addHeader (menu, menuLnf.f, (learnIdx < 3 ? icoKnob : (learnIdx == 5 ? icoPedal : icoSwitch)), menuAccent, name, "MIDI: " + ccText (learnIdx));
+        const int ico = learnIdx < 5 ? icoKnob : (learnIdx == 5 ? icoPedal : icoSwitch);   // v1.6 : CRUNCH et SCOOP sont des potards
+        addHeader (menu, menuLnf.f, ico, menuAccent, name, "MIDI: " + ccText (learnIdx));
         menu.addItem (1000 + learnIdx, "MIDI Learn: " + name, true, lt == learnIdx);
         menu.addItem (1100 + learnIdx, "Clear MIDI: " + name, proc.ccMap[learnIdx].load() >= 0);
         menu.addItem (1200, "Cancel MIDI learn", lt >= 0);

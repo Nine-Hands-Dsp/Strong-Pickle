@@ -1,0 +1,38 @@
+# StrongPickle – historique des modifications
+
+## 1.8.0 (18 déc. 2026)
+- Demande : « applique toutes tes recommandations » (comparatif GitHub / NAS du 18 déc.) : fusion de GitHub 1.7.0 et de la 1.6.0 du NAS (9 déc.).
+- Repris du NAS : CRUNCH et SCOOP en petits potards continus (CRUNCH de 0 à 100 kΩ, 8,2 kΩ au milieu ; SCOOP en courbe logarithmique ; lissage sans clic ; compensation de volume jusqu'à -7 dB), presets d'usine et presets utilisateur convertis, projets enregistrés convertis (knobsVersion 2).
+- Repris de GitHub : menus du menu final (Settings > Noise gate, Learn: Bypass en dernier, Default size, Glow 25-100 %), taille minimale de la fenêtre, footswitch MIDI à verrouillage fixe, pas de chargement de preset par Program Change.
+- Version 1.8.0 : deux versions différentes portaient le numéro 1.6.0 (GitHub et NAS).
+- À savoir : une automation REAPER de CRUNCH ou SCOOP enregistrée avant la 1.6 (interrupteur) se lit maintenant comme un potard (valeur 1 = 10).
+
+## 1.6.0 (9 déc. 2026)
+Demande : « le crunch et le scoop doivent être des petits potards pour les régler et non pas des switch, voici en pièce jointe (Pickle_Scoop.zip), code l'audio pour que les potards correspondent parfaitement au rendu attendu ».
+- CRUNCH et SCOOP : petits potards (comme sur la Swollen Pickle MkII) à la place des inverseurs, avec le potard fourni (filmstrip Knobsmith « Pickle Scoop », 128 images, -135 / +135°, lumière en haut à gauche à 45°) ; flou de mouvement pendant la rotation ; graduations crème, ombre de contact et ombre portée à 45° vers le bas à droite dans le fond.
+- Audio continu : CRUNCH = résistance à courbe log 0 → 100 k en série avec les diodes des deux étages d'écrêtage (0 = classique compressé, midi = 8,2 k = ancien inverseur en haut, 10 = fuzz brute), niveau rattrapé au-delà de midi (−7 dB à fond) ; SCOOP = tone stack interpolé (0 = médiums plats 12 k / 47 k, midi = classique 39 k / 22 k, 10 = creux profond 22 nF / 2,2 nF), Filter toujours actif ; réglages lissés, sans clic.
+- Paramètres crunch / scoop 0-10 (affichés en %), MIDI Learn continu (CC 14 bits, pédale d'expression) ; anciens projets et presets utilisateur convertis au même son (bas = 0 / 50 %, haut = 50 / 100 %) ; presets d'usine inchangés à l'oreille.
+- Anti-scintillement : la ligne d'état remplace le nom du preset sans fondu croisé.
+- JUCE 8.0.15 téléchargé en archive zip (plus de git) ; COMPILER_Windows.bat nettoie une configuration ratée ; README et notice : compilation locale.
+- Notice 1.6.0 (docs/StrongPickle_Notice_FR_v1.6.0.pdf).
+
+## 1.5.3 (état au 30 nov. 2026)
+- CHANGELOG créé le 30 nov. 2026 ; à compléter à chaque demande de modification.
+
+## Historique antérieur (repris du README)
+
+- v1.1.0 : clic droit > Plugin size > Default size (new windows) : taille par défaut des nouvelles fenêtres au choix, comme dans Octopus
+- v1.2.0 : fuzz refaite au niveau des composants (`PickleCircuit.h` : 2N3904, 1N914, condensateurs et tone stack réels, résolution à chaque échantillon) : plus de pompage ni de compression artificielle, plus de gain, grave réduit avant l'écrêtage (fuzz définie) ; CRUNCH = 8,2 k en série avec les diodes ; « PICKLE » allumé exactement aligné sur les lettres éteintes
+- v1.2.1 : plus de définition, moins de bave : liaisons des étages d'écrêtage 150 / 100 nF (au lieu de 220 / 150 nF), condensateur Miller 330 pF (au lieu de 470 pF)
+- v1.2.2 : preset 12 « 7 Words » (son de l'intro de *7 Words*, Deftones)
+- v1.2.3 : « PICKLE » allumé dessiné à partir d'une copie allumée du fond, mise à l'échelle exactement comme le fond : plus aucun décalage entre allumé et éteint, quelles que soient la taille de la fenêtre et l'échelle d'affichage de Windows
+- v1.2.4 : jack OUT (gauche) ramené exactement à la taille du jack IN (droite), même hauteur, toujours contre le bord du boîtier
+- v1.3.0 : inverseur OCTAVE (octave au-dessus d'après la Fulltone Ultimate Octave : déphaseur + redresseur Schottky avant la fuzz, à 4x), CC 26, preset 13 « Octave Lead »
+- v1.3.1 : plus aucune assignation MIDI par défaut (CC 20-26 retirés, y compris ceux enregistrés dans les anciens projets) ; MIDI Learn sur chaque commande, « Clear all MIDI assignments »
+- v1.4.0 : motif du cornichon sur la coque (design fourni, trait crème redessiné net) ; inverseur OCTAVE à 3 positions comme l'Ultimate Octave : haut = Fat (15 nF), milieu = off, bas = Bright (1 nF)
+- v1.4.1 : motif du cornichon redessiné depuis le dessin seul (complet, réduit de 12 %, descendu ~3 mm) ; inverseur OCTAVE à la hauteur de la LED (OCTAVE à droite) avec sa LED jaune à gauche (halo sur la façade) ; FUZZ plus gros ; graduations des potards nettes ; peinture et ombres refaites autour des inverseurs ; étiquettes dégagées et plus lisibles
+- v1.4.2 : plus aucun CC MIDI assigné par défaut (tout passe par le MIDI Learn) ; anciens projets : la table MIDI n'est vidée que si elle n'avait jamais été modifiée
+- v1.5.0 : refonte du visuel au format 1235 x 1800 (pièces photo du kit : potards, inverseurs recalés sans décalage, LED, footswitch, jacks ; cornichon vectoriel ; textes, graduations et logo NINE HANDS | DSP en vectoriel, PICKLE vert vectoriel ; écran et barre de presets de 800 px) ; menus clic droit au design d'Octopus
+- v1.5.1 : menu clic droit ouvert à l'endroit du clic (règle des menus NINE HANDS | DSP) ; notice en français uniquement, nouvelle page de garde
+- v1.5.2 : plus d'ombre autour du jack de gauche (OUT)
+- v1.5.3 : barre de presets et ligne d'état au même endroit (une seule pastille, fondu croisé), texte agrandi

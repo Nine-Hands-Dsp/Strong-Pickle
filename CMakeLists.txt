@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(StrongPickle VERSION 1.7.0)
+project(StrongPickle VERSION 1.8.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,16 +19,19 @@ if(JUCE_DIR AND EXISTS "${JUCE_DIR}/CMakeLists.txt")
   add_subdirectory(${JUCE_DIR} JUCE)
 else()
   include(FetchContent)
+  # archive zip (pas de git : le clonage a echoue chez l'utilisateur), ou dossier JUCE/ a cote de ce fichier
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_JUCE "${CMAKE_CURRENT_SOURCE_DIR}/JUCE")
+  endif()
   FetchContent_Declare(JUCE
-    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG 8.0.15
-    GIT_SHALLOW ON)
+    URL https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.15.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
   FetchContent_MakeAvailable(JUCE)
 endif()
 
 # visuel integre au plugin (aucun fichier externe a l'execution)
 juce_add_binary_data(StrongPickleAssets SOURCES
-  background.png toggle_strip.png glow_yellow.png glow_yellow_oct.png pickle_glow.png led_on.png fs_refl.png Poppins-Medium.ttf Poppins-Bold.ttf Poppins-Light.ttf Poppins-Regular.ttf NineHandsLogo.svg)
+  background.png toggle_strip.png small_knob_strip.png glow_yellow.png glow_yellow_oct.png pickle_glow.png led_on.png fs_refl.png Poppins-Medium.ttf Poppins-Bold.ttf Poppins-Light.ttf Poppins-Regular.ttf NineHandsLogo.svg)
 set_target_properties(StrongPickleAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 juce_add_plugin(StrongPickle
