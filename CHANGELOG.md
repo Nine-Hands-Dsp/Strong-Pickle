@@ -1,6 +1,12 @@
 # StrongPickle – historique des modifications
 
-## 1.9.0 (18 déc. 2026) — validée (« publie »)
+## 1.9.1 (18 déc. 2026)
+- Noise gate sur Light par défaut (au lieu de Off) : nouvelles instances, menu « Light (default) » ; les projets et presets déjà enregistrés gardent leur réglage.
+- Potards : aucun flou de mouvement (déjà le cas depuis la 1.9.0, vérifié dans le code nh::Knob).
+- Notice 1.9.1 : noise gate Light par défaut.
+- Changelog : plus de lignes « Demande ».
+
+## 1.9.0 (18 déc. 2026)
 - Fond 1235 x 1800 du design (textes, logo, jacks, footswitch, ombres cuits) ; positions et tailles reprises telles quelles (Layout.h réécrit, tools/make_art.py rangé dans tools/legacy_v1).
 - Les 5 potards en nh::Knob (calques Knobsmith : couronne, centre, indicateur tournent ; reflet fixe masqué par couronne + centre ; aucun flou de mouvement, règle du 18 déc. ; bords nets à l’échelle physique Windows), course -135 / +135° ; SCOOP à gauche, CRUNCH à droite comme sur le design.
 - Inverseur OCTAVE : 3 images complètes (FAT / off / BRIGHT) dans la même fenêtre, passage par le milieu ~55 ms.
@@ -11,7 +17,6 @@
 - Anciens fichiers retirés : glow_yellow*, pickle_glow, led_on, fs_refl, toggle_strip, small_knob_strip ; logo vectoriel plus dessiné (cuit).
 
 ## 1.8.0 (18 déc. 2026)
-- Fusion de GitHub 1.7.0 et de la 1.6.0 du NAS (9 déc.).
 - Repris du NAS : CRUNCH et SCOOP en petits potards continus (CRUNCH de 0 à 100 kΩ, 8,2 kΩ au milieu ; SCOOP en courbe logarithmique ; lissage sans clic ; compensation de volume jusqu'à -7 dB), presets d'usine et presets utilisateur convertis, projets enregistrés convertis (knobsVersion 2).
 - Repris de GitHub : menus du menu final (Settings > Noise gate, Learn: Bypass en dernier, Default size, Glow 25-100 %), taille minimale de la fenêtre, footswitch MIDI à verrouillage fixe, pas de chargement de preset par Program Change.
 - Version 1.8.0 : deux versions différentes portaient le numéro 1.6.0 (GitHub et NAS).

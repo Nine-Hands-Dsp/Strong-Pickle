@@ -217,7 +217,7 @@ namespace pickle
         float crunch = 0.0f, scoop = 5.0f;                      // petits potards 0..10 (v1.6) : 0 / 5 = Swollen Pickle classique
         int   octave = 0;                                       // ajout Strong Pickle : 0 off, 1 Fat, 2 Bright (Fulltone Ultimate Octave)
         bool  active = true;
-        int   gate = 0;                                         // ajout Strong Pickle : 0 = off (defaut), 1 leger, 2 moyen, 3 fort
+        int   gate = 1;                                         // ajout Strong Pickle : 0 = off, 1 leger (defaut, v1.9.1), 2 moyen, 3 fort
     };
 
     // valeurs des composants

@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 2 else None
 OUT = sys.argv[-1]
-VERSION = "1.9.0"
+VERSION = "1.9.1"
 TMP = os.path.dirname(os.path.abspath(OUT))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 
@@ -219,7 +219,7 @@ T = {
  fs_t="5. Footswitch, LED and noise gate",
  fs=["<b>Footswitch</b>: it switches as soon as you press it and the cap darkens while held. In bypass, the dry signal is passed through, time-aligned with the oversampling latency reported to the DAW.",
      "<b>LED and PICKLE</b>: when the effect is on, the LED lights up yellow (the panel around it catches the light) and the word <b>PICKLE</b> lights up green; both fade in and out together. The second yellow LED, left of the OCTAVE switch, lights up (with the same glow on the panel) when the octave is in use, Fat or Bright, and the effect is on.",
-     "<b>Noise gate</b> (right-click &gt; Noise gate): <b>Off</b> by default, like the original pedal, or Light, Medium, Strong for noisy pickups. It opens instantly on the next note and lets notes fade smoothly. Acts on the effect only."],
+     "<b>Noise gate</b> (right-click &gt; Noise gate): <b>Light</b> by default, or Off (like the original pedal), Medium, Strong for noisy pickups. It opens instantly on the next note and lets notes fade smoothly. Acts on the effect only."],
  on_cap="Bypass, then effect on: PICKLE lit in green, yellow LED.",
  midi_t="6. MIDI",
  midi_intro=["Every control can be driven from a MIDI controller (footswitches, expression pedals, knobs). Strong Pickle listens on all MIDI channels. <b>No CC is assigned out of the box</b>: you choose each one with <b>MIDI Learn</b>, so the plugin never reacts to a controller you have not assigned yourself."],
@@ -290,7 +290,7 @@ T = {
  fs_t="5. Footswitch, LED et noise gate",
  fs=["<b>Footswitch</b> : il bascule dès l'appui et le bouton s'assombrit tant qu'on appuie. En bypass, le signal sec passe, aligné dans le temps sur la latence du sur-échantillonnage annoncée au DAW.",
      "<b>LED et PICKLE</b> : quand l'effet est actif, la LED du milieu s'allume en vert (avec son halo sur la façade) et le mot <b>PICKLE</b> s'allume en vert ; les deux s'allument et s'éteignent ensemble, en fondu. La seconde LED verte, à gauche de l'inverseur OCTAVE, s'allume (avec la même lumière sur la façade) quand l'octave est en service, Fat ou Bright, et que l'effet est actif.",
-     "<b>Noise gate</b> (clic droit &gt; Noise gate) : <b>Off</b> par défaut, comme la pédale d'origine, ou Light, Medium, Strong pour des micros bruyants. Il s'ouvre instantanément à la note suivante et laisse les notes s'éteindre en douceur. N'agit que sur l'effet."],
+     "<b>Noise gate</b> (clic droit &gt; Noise gate) : <b>Light</b> par défaut, ou Off (comme la pédale d'origine), Medium, Strong pour des micros bruyants. Il s'ouvre instantanément à la note suivante et laisse les notes s'éteindre en douceur. N'agit que sur l'effet."],
  on_cap="Bypass, puis effet actif : PICKLE et LED allumés en vert.",
  midi_t="6. MIDI",
  midi_intro=["Toutes les commandes se pilotent depuis un contrôleur MIDI (footswitchs, pédales d'expression, potards). Strong Pickle écoute tous les canaux MIDI. <b>Aucun CC n'est assigné d'office</b> : vous choisissez chacun avec le <b>MIDI Learn</b>, le plugin ne réagit donc jamais à un contrôleur que vous n'avez pas assigné vous-même."],
