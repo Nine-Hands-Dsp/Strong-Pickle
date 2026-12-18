@@ -77,6 +77,33 @@ int main (int argc, char** argv)
         proc.setParamValue ("octave", 0.0f); pump (10); cap ("anim_3_octave_off");
     }
 
+    // v1.6 : petits potards CRUNCH / SCOOP en mouvement (GIF de controle : lent, rapide, tres rapide, arret)
+    {
+        ped->setScaledHeight (900); ped->forceRenderScale (2.0f);
+        proc.applyFactoryPreset (0); pump (10);
+        int n = 0;
+        auto cap = [&]
+        {
+            auto img = ed->createComponentSnapshot ({ 40, 270, 538, 110 }, true, 2.0f);
+            File f (out + "/knob_" + String (n++).paddedLeft ('0', 4) + ".png"); f.deleteFile();
+            FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+        };
+        auto sweep = [&] (float from, float to, int frames)
+        {
+            for (int i = 0; i <= frames; ++i)
+            {
+                const float v = from + (to - from) * (float) i / (float) frames;
+                proc.setParamValue ("crunch", v); proc.setParamValue ("scoop", 10.0f - v);
+                MessageManager::getInstance()->runDispatchLoopUntil (34);
+                cap();
+            }
+        };
+        sweep (0.0f, 10.0f, 60);   // lent (2 s)
+        sweep (10.0f, 0.0f, 15);   // rapide (0,5 s)
+        sweep (0.0f, 10.0f, 5);    // tres rapide
+        for (int i = 0; i < 10; ++i) { MessageManager::getInstance()->runDispatchLoopUntil (34); cap(); }   // arret : net
+    }
+
     // menu clic droit (design Octopus, NineHandsMenu.h) : rendu hors ecran avec le meme LookAndFeel que le plugin
     {
         NineHandsMenu::MenuLnf lnf;
@@ -110,13 +137,13 @@ int main (int argc, char** argv)
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
             std::printf ("%s\n", f.getFullPathName().toRawUTF8());
         };
-        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v1.5.0", NineHandsMenu::icoPedal,
+        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v1.6.0", NineHandsMenu::icoPedal,
                 { { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true },
                   { "Load user preset", false, true, false, true }, { "Save user preset", false, true, false, true }, { "", true },
                   { "Noise gate", false, true, false, true }, { "Settings", false, true, false, true }, { "MIDI", false, true, false, true },
-                  { "", true }, { "Strong Pickle v1.5.0  NINE HANDS | DSP", false, false, false, false } }, 2);
-        render ("pickle_menu_knob", "Sustain", "MIDI: not assigned", NineHandsMenu::icoKnob,
-                { { "MIDI Learn: Sustain", false, false, false, true }, { "Clear MIDI: Sustain", false, false, false, false }, { "", true },
+                  { "", true }, { "Strong Pickle v1.6.0  NINE HANDS | DSP", false, false, false, false } }, 2);
+        render ("pickle_menu_knob", "Crunch", "MIDI: not assigned", NineHandsMenu::icoKnob,
+                { { "MIDI Learn: Crunch", false, false, false, true }, { "Clear MIDI: Crunch", false, false, false, false }, { "", true },
                   { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true } }, 0);
         render ("pickle_menu_size", "Plugin size", "Window", NineHandsMenu::icoSize,
                 { { "60 %  (default)", false, false, true, true }, { "75 %", false, false, false, true }, { "100 %", false, false, false, true },

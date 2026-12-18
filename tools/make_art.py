@@ -64,6 +64,10 @@ KNOBS = [(NX(255.83), NY(161.67), 'LOUDNESS', 59.17 * SV, NY(252.9)),
 TOG_R = 24.0 * SV                                  # rayon de la rondelle des inverseurs
 TOG_S = TOG_R * 3.6                                # cote du sprite (levier + ombre)
 TOGGLES = [(NX(238.3), NY(357.3), 'CRUNCH', NY(425.0)), (NX(521.7), NY(357.1), 'SCOOP', NY(424.6))]
+# v1.6 : CRUNCH et SCOOP sont des petits potards, a la place des inverseurs.
+# Le potard (filmstrip « Pickle Scoop » de l'utilisateur, lumiere en haut a gauche a 45 deg) est dessine par le plugin ;
+# le fond recoit ses graduations (course -135 / +135 deg du filmstrip), son ombre de contact et son ombre portee.
+SMALL_R = 28.0 * SV
 OCT = (NX(521.7), NY(685.83))                      # inverseur OCTAVE 3 positions (haut Fat, milieu off, bas Bright)
 LED = (CX, NY(685.83))
 OCT_LED = (NX(477.67), NY(685.83))
@@ -156,6 +160,13 @@ for (x, y, name, R, ly) in KNOBS:
                 fill=255, width=int(max(1.6, 0.036 * R) * K))
 for (x, y, name, ly) in TOGGLES:
     text(x, ly, name, 'medium', LAB_EM, LAB_TR)
+    R = SMALL_R
+    for i in range(11):                                       # graduations des petits potards : 11 traits, -135 -> +135 deg
+        a = math.radians(-135 + 27 * i)
+        r0, r1 = R * 1.15, R * 1.34
+        VTICKS.append((x + r0 * math.sin(a), y - r0 * math.cos(a), x + r1 * math.sin(a), y - r1 * math.cos(a), 1.6))
+        dr.line([((x + r0 * math.sin(a)) * K, (y - r0 * math.cos(a)) * K), ((x + r1 * math.sin(a)) * K, (y - r1 * math.cos(a)) * K)],
+                fill=255, width=int(1.6 * K))
 # nom : STRONG / PICKLE / FUZZ (PICKLE s'allume en vert avec l'effet : dessine a part par le plugin)
 text(CX, NY(573.3), 'STRONG', 'medium', 22.0, 9.0)
 PICKLE_EM, PICKLE_TR = 60.0, 2.0
@@ -214,7 +225,8 @@ _lg = np.asarray(Image.open(io.BytesIO(subprocess.run(['rsvg-convert', '-w', str
 _lh = _lg.shape[0]; _x0, _y0 = int(LOGO_C[0] * AS - _lw / 2), int(LOGO_C[1] * AS - _lh / 2)
 keep[_y0 - 12:_y0 + _lh + 12, _x0 - 12:_x0 + _lw + 12] = 1.0
 for (x, y, _, R, _ly) in KNOBS: keep = np.maximum(keep, (np.hypot(UX - x, UY - y) < R + 3).astype(np.float32))
-for (x, y) in [t[:2] for t in TOGGLES] + [OCT]: keep = np.maximum(keep, (np.hypot(UX - x, UY - y) < TOG_R - 0.5).astype(np.float32))
+for (x, y) in [t[:2] for t in TOGGLES]: keep = np.maximum(keep, (np.hypot(UX - x, UY - y) < SMALL_R + 3).astype(np.float32))
+for (x, y) in [OCT]: keep = np.maximum(keep, (np.hypot(UX - x, UY - y) < TOG_R - 0.5).astype(np.float32))
 for c in (LED, OCT_LED): keep = np.maximum(keep, (np.hypot(UX - c[0], UY - c[1]) < LED_LENS * 1.6).astype(np.float32))
 keep = np.maximum(keep, (np.hypot(UX - FS[0], UY - FS[1]) < FS_FLATS * 0.62).astype(np.float32))
 keep = cv2.GaussianBlur(keep, (0, 0), 1.0 * AS)
@@ -256,12 +268,20 @@ def occlusion(mask, strength=1.0):
     img[...] = img * (1.0 - o * body)[..., None]
 _m = np.zeros((H, W), np.float32)
 for (x, y, _, R, _ly) in KNOBS: _m = np.maximum(_m, np.clip((R - np.hypot(UX - x, UY - y)) * AS, 0, 1))
+for (x, y) in [t[:2] for t in TOGGLES]: _m = np.maximum(_m, np.clip((SMALL_R * 0.99 - np.hypot(UX - x, UY - y)) * AS, 0, 1))
 for c in (LED, OCT_LED): _m = np.maximum(_m, np.clip((LED_LENS * 1.07 - np.hypot(UX - c[0], UY - c[1])) * AS, 0, 1) * 0.6)
 _fs_tmp = PC.footswitch_sprite(FS_FLATS, AS)[0]
 _n = _fs_tmp.shape[0]; _x0 = int(round((FS[0] - _n / AS / 2) * AS)); _y0 = int(round((FS[1] - _n / AS / 2) * AS))
 _fa = np.zeros((H, W), np.float32); _fa[_y0:_y0 + _n, _x0:_x0 + _n] = np.clip((_fs_tmp[..., 3] / 255.0 - 0.86) / 0.14, 0, 1)
 _m = np.maximum(_m, _fa)
 occlusion(_m)
+# petits potards : ombre portee a 45 deg vers le bas a droite (lumiere en haut a gauche a 45 deg), douce
+_sm = np.zeros((H, W), np.float32)
+_off = SMALL_R * 0.09
+for (x, y) in [t[:2] for t in TOGGLES]:
+    _sm = np.maximum(_sm, np.clip((SMALL_R * 0.99 - np.hypot(UX - (x + _off), UY - (y + _off))) * AS, 0, 1))
+_sm = cv2.GaussianBlur(_sm, (0, 0), SMALL_R * 0.12 * AS) * 0.55
+img[...] = img * (1.0 - _sm * body)[..., None]
 for (x, y, _, R, _ly) in KNOBS:
     KN, KS = PC.knob_sprite(R, AS)
     over(img, KN, (x - KS / 2) * AS, (y - KS / 2) * AS)
@@ -349,7 +369,7 @@ def PT(p): return "{ %s, %s }" % (f(X(p[0])), f(Y(p[1])))
 def RC(r): return "{ %s, %s, %s, %s }" % (f(X(r[0])), f(Y(r[1])), f(r[2] * SC), f(r[3] * SC))
 fk = {'medium': 0, 'bold': 1, 'light': 2}
 json.dump({"frame": [OUT_W / 2, OUT_H / 2], "knobs": [[X(k[0]), Y(k[1]), k[3] * SC] for k in KNOBS],
-           "toggles": [[X(t[0]), Y(t[1])] for t in TOGGLES], "octave": [X(OCT[0]), Y(OCT[1])], "togR": TOG_R * SC,
+           "toggles": [[X(t[0]), Y(t[1])] for t in TOGGLES], "smallKnobR": SMALL_R * SC, "octave": [X(OCT[0]), Y(OCT[1])], "togR": TOG_R * SC,
            "led": [X(LED[0]), Y(LED[1])], "octLed": [X(OCT_LED[0]), Y(OCT_LED[1])], "fs": [X(FS[0]), Y(FS[1])],
            "status": [X(STATUS[0]), Y(STATUS[1]), STATUS[2] * SC, STATUS[3] * SC],
            "preset": [X(PRESET[0]), Y(PRESET[1]), PRESET[2] * SC, PRESET[3] * SC], "jackY": Y(JACK_Y),
@@ -364,6 +384,7 @@ with open(os.path.join(ROOT, 'Layout.h'), 'w') as fo:
     fo.write("    const float knobR[3] = { " + ", ".join(f(k[3] * SC) for k in KNOBS) + " };\n")
     fo.write(f"    const juce::Point<float> crunchPos {PT(TOGGLES[0][:2])}, scoopPos {PT(TOGGLES[1][:2])}, octavePos {PT(OCT)};\n")
     fo.write(f"    const float togS = {f(TOG_S * SC)}, togR = {f(TOG_R * SC)};   // sprite d'inverseur (cote) / rondelle\n")
+    fo.write(f"    const float smallKnobR = {f(SMALL_R * SC)};   // v1.6 : petits potards CRUNCH / SCOOP (rayon, centres crunchPos / scoopPos)\n")
     fo.write(f"    const juce::Point<float> ledPos {PT(LED)}, octLedPos {PT(OCT_LED)}; const float ledS = {f(LS * SC)};\n")
     fo.write(f"    const juce::Rectangle<float> glowRect {RC(GLR)}, octGlowRect {RC(GLO)};\n")
     fo.write(f"    const juce::Point<float> fsPos {PT(FS)}; const float footR = {f(FS_BTN * SC)}, fsS = {f(FS_W * SC)};   // bouton / sprite\n")
