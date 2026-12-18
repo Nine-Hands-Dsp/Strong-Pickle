@@ -1,6 +1,6 @@
 # StrongPickle – historique des modifications
 
-## 1.9.0 (18 déc. 2026) — en attente de validation
+## 1.9.0 (18 déc. 2026) — validée (« publie »)
 - Demande : dossier d'intégration « Strong_Pickle_JUCE.zip » (design v017 : peau de cornichon à gouttes, potards Knobsmith « Pickle » et « Pickle Scoop », inverseur OCTAVE en capsule, LED vertes, PICKLE vert, écran noir) à intégrer dans le VST.
 - Fond 1235 x 1800 du design (textes, logo, jacks, footswitch, ombres cuits) ; positions et tailles reprises telles quelles (Layout.h réécrit, tools/make_art.py rangé dans tools/legacy_v1).
 - Les 5 potards en nh::Knob (calques Knobsmith : couronne, centre, indicateur tournent ; reflet fixe masqué par couronne + centre ; aucun flou de mouvement, règle du 18 déc. ; bords nets à l’échelle physique Windows), course -135 / +135° ; SCOOP à gauche, CRUNCH à droite comme sur le design.
