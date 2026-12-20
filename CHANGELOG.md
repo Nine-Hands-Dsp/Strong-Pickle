@@ -1,5 +1,8 @@
 # StrongPickle – historique des modifications
 
+## 1.9.2 (20 déc. 2026)
+- Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
+
 ## 1.9.1 (18 déc. 2026)
 - Noise gate sur Light par défaut (au lieu de Off) : nouvelles instances, menu « Light (default) » ; les projets et presets déjà enregistrés gardent leur réglage.
 - Potards : aucun flou de mouvement (déjà le cas depuis la 1.9.0, vérifié dans le code nh::Knob).
