@@ -1,40 +1,28 @@
 #pragma once
 //==============================================================================
 // STRONG PICKLE (NINE HANDS | DSP) - moteur audio, sans dependance JUCE (testable hors plugin).
-// Reproduction Jumbo Fuzz MkIII (WM41, « Smalls »)
-// une fuzz de la famille (4 etages a transistors + tone stack passif) :
-// v1.1 : modele du circuit au niveau des composants (PickleCircuit.h), resolu a chaque echantillon :
-//  IN -> [sur-echantillonnage x4]
-//     -> Q1 etage d'entree (emetteur commun, ~ +20 dB, Miller 33 pF)
-// > SUSTAIN
-//     -> Q2, Q3 etages d'ecretage : 2N3904, contre-reaction 470 k, Miller 330 pF (v1.2.1, plus de definition),
-//        diodes 1N914 tete-beche en serie avec 1 uF (collecteur -> base) ;
-//        liaisons 150 / 100 nF sur 10 k (v1.2.1) : le grave est retire avant l'ecretage (fuzz definie, pas de bave)
-// CRUNCH (v1.6 : petit potard) : resistance variable en serie avec les
-//                   diodes (courbe log, 0 -> 100 k ; midi = 8,2 k, l'ancien inverseur en haut). A gauche : diodes
-// directes, fuzz compressee ; vers la droite : l'etage monte jusqu'a ses
-//                   rails, fuzz plus ouverte, plus granuleuse et plus forte
-//     -> tone stack passif FILTER (39 k / 10 nF passe-bas, 4 nF / 22 k passe-haut, pot 100 k)
-//          SCOOP (v1.6 : petit potard, comme sur la MkII « classic mid-scoop or flat mid-frequency sweep ») :
-//                   0 = mediums plats (39 k -> 12 k, 22 k -> 47 k : les deux branches se rejoignent, creux < 1 dB,
-//                   FILTER balaie toujours de sombre a brillant) ; midi = valeurs classiques (creux ~6 dB) ;
-//                   10 = creux profond et large (10 -> 22 nF, 4 -> 2,2 nF, ~15 dB). Interpolation logarithmique.
-//     -> Q4 etage de sortie -> [decimation] -> LOUDNESS -> OUT
-// v1.3 : OCTAVE (inverseur ajoute) :
-//     entre Q1 et SUSTAIN, un dephaseur (collecteur / emetteur, gains 1 et 0,78 : desequilibre comme
-//     sur un vrai circuit, une part du fondamental reste) attaque deux diodes Schottky sur une charge commune : redressement double alternance
-//     -> la frequence double (octave au-dessus), puis la fuzz l'ecrete. Calcule a 4x (le redressement cree
-//     des harmoniques aigues). Seuil des diodes : fins de notes crachotantes, typiques de ces pedales.
-//     v1.4 : inverseur 3 positions comme l'Ultimate Octave : haut = Fat (liaison 15 nF), milieu = off,
-//     bas = Bright (liaison 1 nF : octave plus fine et plus percante).
-// Le grain, la compression, la dissymetrie et les crachotements de fin de note viennent du circuit
-// (polarisation des transistors, charge des condensateurs de 1 uF des diodes), sans courbe ajoutee.
+// Reproduction Jumbo Fuzz MkII.
+// v2.0 : moteur. 2026) d'un clone de la MkII,
+//potard par potard et sur un enregistrement de guitare. Remplace le modele par
+// composants des versions 1.x (PickleCircuit.h). Structure :
+//  IN -> [OCTAVE] -> [sur-echantillonnage x4]
+//     -> passe-haut 2 x 2e ordre, passe-bas 2e ordre       (grave et aigu retires avant la fuzz)
+//     -> SUSTAIN -> 1er ecretage
+//     -> passe-haut, passe-bas 2e ordre -> CRUNCH / CLIP -> 2e ecretage
+//     -> tone stack FILTER (branche passe-bas + branche passe-haut)
+//     -> SCOOP / VOICE (bascule grave / aigu, passe-bas raide) -> 3e ecretage, franc
+//     -> [decimation] -> SCOOP (coupe-bas de sortie), egalisation fixe -> LOUDNESS -> OUT
+// Les valeurs sont dans PickleCalib.h (genere par tools/analyse_fit).
+// OCTAVE (ajout Strong Pickle) : dephaseur
+// (gains 1 et 0,78) et deux diodes Schottky : redressement double alternance, la frequence double, puis la
+// fuzz l'ecrete. Inverseur : haut = Fat (liaison 15 nF), milieu = off, bas = Bright (liaison 1 nF).
 //==============================================================================
 
 #include <cmath>
 #include <vector>
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace pickle
 {
@@ -203,22 +191,120 @@ namespace pickle
     //--------------------------------------------------------------------------
 }   // namespace pickle (outils)
 
-#include "PickleCircuit.h"
+#include "PickleCalib.h"
 namespace pickle
 {
     struct Params
     {
         float loudness = 5.0f, sustain = 5.0f, filter = 5.0f;   // 0..10 comme sur la pedale
-        float crunch = 0.0f, scoop = 5.0f;                      // petits potards 0..10 (v1.6) : 0 / 5 = classique
+        float crunch = 5.0f, scoop = 5.0f;                      // petits potards 0..10
+        float voice = 0.0f, clip = 10.0f;                       // reglages internes de la MkII (clic droit), 0..10
         int   octave = 0;                                       // ajout Strong Pickle : 0 off, 1 Fat, 2 Bright
         bool  active = true;
         int   gate = 1;                                         // ajout Strong Pickle : 0 = off, 1 leger (defaut, v1.9.1), 2 moyen, 3 fort
     };
 
-    // valeurs des composants
-    inline StageValues boosterValues() { return { 82e3, 1e-6, 1.8e6, 33e-12, 15e3, 470, false, 1e-6, 9.0 }; }
-    inline StageValues clipValues (double cin) { return { 10e3, cin, 470e3, 330e-12, 15e3, 150, true, 1e-6, 9.0 }; }
-    inline StageValues outputValues() { return { 180e3, 100e-9, 1.8e6, 22e-12, 15e3, 1000, false, 1e-6, 9.0 }; }
+    // interpolation cubique monotone (Fritsch-Carlson) : passe par tous les points mesures, sans depassement
+    inline double pchip (const double* x, const double* y, int n, double t)
+    {
+        if (t <= x[0]) return y[0];
+        if (t >= x[n - 1]) return y[n - 1];
+        int i = 0; while (i < n - 2 && t > x[i + 1]) ++i;
+        auto h = [&] (int k) { return x[k + 1] - x[k]; };
+        auto d = [&] (int k) { return (y[k + 1] - y[k]) / h (k); };
+        auto m = [&] (int k)
+        {
+            if (k == 0) return d (0);
+            if (k == n - 1) return d (n - 2);
+            const double a = d (k - 1), b = d (k);
+            if (a * b <= 0.0) return 0.0;
+            const double w1 = 2 * h (k) + h (k - 1), w2 = h (k) + 2 * h (k - 1);
+            return (w1 + w2) / (w1 / a + w2 / b);
+        };
+        const double H = h (i), s = (t - x[i]) / H, s2 = s * s, s3 = s2 * s;
+        return y[i] * (2 * s3 - 3 * s2 + 1) + H * m (i) * (s3 - 2 * s2 + s) + y[i + 1] * (3 * s2 - 2 * s3) + H * m (i + 1) * (s3 - s2);
+    }
+
+    // etage d'ecretage : genou regle par n (petit = doux, grand = franc), sortie bornee a +-1
+    struct Clip
+    {
+        float n = 3.0f, inv = 1.0f / 3.0f;
+        void set (double nn) { n = (float) std::min (30.0, std::max (1.0, nn)); inv = 1.0f / n; }
+        inline float operator() (float x) const noexcept
+        {
+            const float a = std::abs (x);
+            if (a < 1.0e-6f) return x;
+            if (a > 60.0f) return x > 0 ? 1.0f : -1.0f;
+            // |x| > 1 : forme equivalente, sans debordement de la puissance
+            const float y = a <= 1.0f ? a * std::pow (1.0f + std::pow (a, n), -inv)
+                                      : std::pow (1.0f + std::pow (a, -n), -inv);
+            return x > 0 ? y : -y;
+        }
+    };
+
+    //--------------------------------------------------------------------------
+    // Coefficients d'un reglage : calcules une fois, partages par les deux canaux
+    struct Voicing
+    {
+        enum { preHP1, preHP2, preLP, midHP, midLP, toneLP, tiltLo, tiltHi, lp6a, lp6b, lp6c, lpOut, numOs };
+        enum { scoopHP, eq1, eq2, eq3, eqHi, sub1, sub2, numPost };
+        Biquad os[numOs], post[numPost];
+        float g1 = 1, g2 = 1, g3 = 1, ta = 0, bias = 0, biasOut = 0, out = 1;
+        Clip c1, c2, c3;
+
+        static void firstOrder (Biquad& b, double sr, double fZero, double fPole)      // (s + wz) / (s + wp)
+        {
+            const double kz = std::tan (pi * std::min (fZero, sr * 0.45) / sr), kp = std::tan (pi * std::min (fPole, sr * 0.45) / sr);
+            b.set (1 + kz, kz - 1, 0, 1 + kp, kp - 1, 0);
+        }
+        static void lowpass1 (Biquad& b, double sr, double f)
+        {
+            const double k = std::tan (pi * std::min (f, sr * 0.45) / sr);
+            b.set (k, k, 0, 1 + k, k - 1, 0);
+        }
+
+        void update (double sr, double srO, double sus, double fil, double cru, double scp, double voi, double clp)
+        {
+            double v[cal::numIds];
+            for (int i = 0; i < cal::numIds; ++i) v[i] = cal::base[i];
+            const std::pair<const cal::Knob*, double> ks[] = { { &cal::kSustain, sus }, { &cal::kFilter, fil }, { &cal::kCrunch, cru },
+                                                               { &cal::kScoop, scp }, { &cal::kVoice, voi }, { &cal::kClip, clp } };
+            for (auto& [k, x] : ks)
+                for (int c = 0; c < k->nc; ++c)
+                {
+                    const double d = pchip (k->x, k->c[c].y, k->n, x);
+                    if (k->c[c].mult) v[k->c[c].id] *= std::exp (d); else v[k->c[c].id] += d;
+                }
+            using namespace cal;
+            auto lim = [] (double f) { return std::min (22000.0, std::max (20.0, f)); };
+            os[preHP1].highpass (srO, v[HP1F], v[HP1Q]);  os[preHP2].highpass (srO, v[HP2F], v[HP2Q]);
+            os[preLP].lowpass (srO, lim (v[LP1F]), v[LP1Q]);
+            os[midHP].highpass (srO, v[HP3F], v[HP3Q]);   os[midLP].lowpass (srO, lim (v[LP2F]), v[LP2Q]);
+            // branche passe-haut du tone stack fondue dans toneHP (process) ; branche passe-bas : 2e ordre
+            os[toneLP].lowpass (srO, lim (v[TLF]), 0.6);
+            const double k = std::tan (pi * v[THF] / srO); thB = 1.0 / (1 + k); thA = (k - 1) / (1 + k);
+            tb = std::pow (10.0, v[TB] / 20);
+            shelf (os[tiltLo], srO, 250.0, v[TILTL], false); shelf (os[tiltHi], srO, 1500.0, v[TILTH], true);
+            const double fl = std::min (22000.0, std::max (300.0, v[SLP]));
+            os[lp6a].lowpass (srO, fl, 0.5177); os[lp6b].lowpass (srO, fl, 0.7071); os[lp6c].lowpass (srO, fl, 1.9319);
+            lowpass1 (os[lpOut], srO, lim (v[LP3F]));
+            g1 = (float) std::pow (10.0, v[G1] / 20); g2 = (float) std::pow (10.0, v[G2] / 20); g3 = (float) std::pow (10.0, v[G3] / 20);
+            ta = (float) std::pow (10.0, v[TA] / 20);
+            c1.set (v[N1]); c2.set (v[N2]); c3.set (v[N3]);
+            bias = (float) v[BIAS]; biasOut = c2 (bias);
+            firstOrder (post[scoopHP], sr, 113.0, v[PPF]);
+            post[eq1].peak (sr, v[P1F], v[P1Q], v[P1G]); post[eq2].peak (sr, v[P2F], v[P2Q], v[P2G]); post[eq3].peak (sr, v[P3F], v[P3Q], v[P3G]);
+            shelf (post[eqHi], sr, v[HSF], v[HSG], true);
+            post[sub1].highpass (sr, 20.0, 0.5412); post[sub2].highpass (sr, 20.0, 1.3066);
+            out = (float) std::pow (10.0, v[OUTDB] / 20);
+        }
+        double thB = 1, thA = 0, tb = 1;
+
+        static void shelf (Biquad& b, double sr, double f, double db, bool high)
+        {
+            if (high) b.highShelf (sr, f, db, 1.0); else b.lowShelf (sr, f, db, 1.0);
+        }
+    };
 
     //--------------------------------------------------------------------------
     class Channel
@@ -228,56 +314,23 @@ namespace pickle
         {
             sr = sampleRate; srO = sr * Oversampler4::factor;
             os.design();
-            q1.prepare (boosterValues(), sr);          // etage d'entree : presque lineaire, a la frequence du projet
-            q2.prepare (clipValues (150e-9), srO);
-            q3.prepare (clipValues (100e-9), srO);
-            q4.prepare (outputValues(), sr);           // etage de sortie : idem, apres la decimation
-            tone.prepare (srO);
-            dc1.setLP (sr, 4.0); dc3.setLP (srO, 4.0); dcOut.setLP (sr, 6.0);
-            dcOct.setLP (srO, 12.0); octLp.lowpass (srO, 9000.0, 0.7);
-            aa.lowpass (sr, 14000.0, 0.6);
-            // le circuit part de son point de repos : les composantes continues sont retirees des le debut
-            dc1.z = (float) q1.collector(); dc3.z = (float) q3.collector();
-            q4c = q4.collector();
-            os.reset();
+            reset();
+            dcIn.setLP (sr, 4.0); dcOct.setLP (srO, 12.0); octLp.lowpass (srO, 9000.0, 0.7);
         }
-
-        // CRUNCH (0..1) : resistance en serie avec les diodes, potentiometre a courbe log :
-        // 0 -> diodes directes, 0,25 -> 1,9 k, 0,5 -> 8,2 k (ancien inverseur en haut), 1 -> 100 k
-        static double crunchOhms (double k)
+        void reset()
         {
-            k = std::min (1.0, std::max (0.0, k));
-            return std::max (1.0, 8.2e3 * (std::pow (11.2, 2.0 * k) - 1.0) / 10.2);
+            os.reset(); thX = thY = 0;
+            for (auto& s : st) s = {};
+            for (auto& s : sp) s = {};
+            dcIn.reset(); dcOct.reset(); octLp.reset();
         }
-        void setCrunch (double k)
-        {
-            const double r = crunchOhms (k);
-            q2.rs = r; q3.rs = r;
-        }
-        // SCOOP (0..1) : valeurs du tone stack, interpolees en logarithmique (voir l'en-tete)
-        void setTone (double pos, double scoop)
-        {
-            const double s = std::min (1.0, std::max (0.0, scoop));
-            auto lg = [] (double a, double b, double t) { return a * std::pow (b / a, t); };
-            if (s <= 0.5)
-            {
-                const double t = s / 0.5;
-                tone.rLp = lg (12e3, 39e3, t); tone.rHp = lg (47e3, 22e3, t); tone.cLp = 10e-9; tone.cHp = 4e-9;
-            }
-            else
-            {
-                const double t = (s - 0.5) / 0.5;
-                tone.rLp = 39e3; tone.rHp = 22e3; tone.cLp = lg (10e-9, 22e-9, t); tone.cHp = lg (4e-9, 2.2e-9, t);
-            }
-            tone.setPosition (pos);
-        }
-        // OCTAVE : 0 off, 1 Fat, 2 Bright. Inverseur Fat / Bright de l'Ultimate Octave : condensateur de liaison
-        // apres le redresseur 15 nF (Fat) ou 1 nF (Bright) sur ~100 k -> passe-haut a ~106 Hz ou ~1,6 kHz.
+        // OCTAVE : 0 off, 1 Fat, 2 Bright. Condensateur de liaison apres le redresseur 15 nF (Fat) ou 1 nF (Bright)
+        // sur ~100 k -> passe-haut a ~106 Hz ou ~1,6 kHz.
         void setOctave (int mode)
         {
             octave = mode > 0;
             dcOct.setLP (srO, mode == 2 ? 1.0 / (2 * pi * 100e3 * 1e-9) : 1.0 / (2 * pi * 100e3 * 15e-9));
-            dcOct.z = 0.0f; octLp.z1 = octLp.z2 = 0.0;
+            dcOct.z = 0.0f; octLp.reset();
         }
 
         // une diode Schottky sur la charge commune : demi-alternance au genou doux (k)
@@ -293,43 +346,49 @@ namespace pickle
             return diodeHalf (g1 * v - vf) + diodeHalf (-g2 * v - vf);
         }
 
-        // un echantillon : x en volts (guitare ~ 0,1 a 0,5 V crete) ; atten : SUSTAIN (lineaire)
-        inline float process (float x, float atten) noexcept
+        inline float process (float x, const Voicing& v) noexcept
         {
-            const double v1 = q1.process (x);
             float up[Oversampler4::factor];
-            if (! octave)
-            {
-                os.up (dc1.hp ((float) v1) * atten, up);              // SUSTAIN (diviseur apres liaison)
-            }
+            if (! octave) os.up (x, up);
             else
             {
-                os.up (dc1.hp ((float) v1), up);
-                for (int i = 0; i < Oversampler4::factor; ++i)       // OCTAVE : redressement, liaison, SUSTAIN
-                    up[i] = (float) octLp.process (dcOct.hp (octaveUp (up[i]))) * (octGain * atten);
+                os.up (dcIn.hp (x) * octIn, up);                       // etage d'entree (~ x10) devant le redresseur
+                for (auto& u : up) u = octLp.process (dcOct.hp (octaveUp (u))) * (octGain / octIn);
             }
-            for (int i = 0; i < Oversampler4::factor; ++i)
+            for (auto& u : up)
             {
-                const double v2 = q2.process (up[i]);
-                const double v3 = q3.process (v2);
-                up[i] = (float) tone.process (dc3.hp ((float) v3));
+                double s = run (v, Voicing::preLP, run (v, Voicing::preHP2, run (v, Voicing::preHP1, u)));
+                s = v.c1 ((float) s * v.g1);
+                s = run (v, Voicing::midLP, run (v, Voicing::midHP, s));
+                s = v.c2 ((float) s * v.g2 + v.bias) - v.biasOut;
+                const double hp = v.thB * (s - thX) - v.thA * thY; thX = s; thY = hp;
+                s = v.ta * run (v, Voicing::toneLP, s) + v.tb * hp;
+                for (int k = Voicing::tiltLo; k <= Voicing::lpOut; ++k) s = run (v, k, s);
+                u = v.c3 ((float) s * v.g3);
             }
-            const float t = os.down (up);
-            const double v4 = q4.process (aa.process (t));
-            return dcOut.hp ((float) (v4 - q4c));
+            double y = os.down (up);
+            for (int k = 0; k < Voicing::numPost; ++k) y = step (v.post[k], sp[k], y);
+            return (float) y * v.out;
         }
 
     private:
-        double sr = 48000.0, srO = 192000.0, q4c = 4.5;
+        struct State { double z1 = 0, z2 = 0; };
+        static inline double step (const Biquad& c, State& s, double x) noexcept
+        {
+            const double y = c.b0 * x + s.z1;
+            s.z1 = c.b1 * x - c.a1 * y + s.z2;
+            s.z2 = c.b2 * x - c.a2 * y;
+            return y;
+        }
+        inline double run (const Voicing& v, int k, double x) noexcept { return step (v.os[k], st[k], x); }
+
+        double sr = 48000.0, srO = 192000.0, thX = 0, thY = 0;
         bool octave = false;
-        static constexpr float octGain = 2.4f;     // le redressement perd du niveau : remis au niveau de la fuzz sans octave
-        OnePole dcOct;
+        static constexpr float octIn = 10.0f, octGain = 2.4f;     // le redressement perd du niveau : remis au niveau de la fuzz sans octave
+        OnePole dcIn, dcOct;
         Biquad octLp;
         Oversampler4 os;
-        TransistorStage q1, q2, q3, q4;
-        ToneStack tone;
-        OnePole dc1, dc3, dcOut;
-        Biquad aa;
+        State st[Voicing::numOs], sp[Voicing::numPost];
     };
 
     //--------------------------------------------------------------------------
@@ -343,11 +402,11 @@ namespace pickle
             sr = sampleRate;
             nCh = std::min (maxChannels, std::max (1, numChannels));
             for (auto& c : ch) c.prepare (sr);
-            for (auto* s : { &sLoud, &sSus, &sFil, &sCru, &sScp })
+            for (auto* s : { &sLoud, &sSus, &sFil, &sCru, &sScp, &sVoi, &sClp })
                 s->setTime (sr, 14.0);
             sActive.setTime (sr, 3.0);
             sVoice.setTime (sr, 4.0);
-            first = true;
+            first = true; dirty = true; outGain = 0.0f;
             counter = 0;
             gateDetHP.highpass (sr, 110.0, 0.707);
             gateEnv = 0.0f; gateGain = 1.0f; gateOpen = true; gateHold = 0;
@@ -363,20 +422,8 @@ namespace pickle
         static double latencySamples() { return Oversampler4::latency(); }
         static int latencyInt() { return (int) std::lround (Oversampler4::latency()); }
 
-        // SUSTAIN : diviseur devant le 1er etage d'ecretage ; gain total 18 dB (mini) a 62 dB (maxi)
-        static float sustainDb (float knob)
-        {
-            const float s = clampf (knob / 10.0f, 0.0f, 1.0f);
-            return -46.0f + 44.0f * (1.0f - std::pow (1.0f - s, 1.8f));
-        }
-        // LOUDNESS : 0 = coupe, enorme reserve de volume en haut de course
-        static float loudnessDb (float knob)
-        {
-            const float l = clampf (knob / 10.0f, 0.0f, 1.0f);
-            return l <= 0.0f ? -90.0f : -60.0f + 72.0f * std::pow (l, 0.45f);
-        }
-        // FILTER : position du curseur (potentiometre lineaire)
-        static float filterPos (float knob) { return clampf (knob / 10.0f, 0.0f, 1.0f); }
+        // LOUDNESS : 0 = coupe
+        static float loudnessDb (float knob) { return (float) pchip (cal::xLoud, cal::yLoud, cal::nLoud, knob01 (knob)); }
         static float knob01 (float knob) { return clampf (knob / 10.0f, 0.0f, 1.0f); }
 
         void process (float* const* io, int numSamples, const Params& p)
@@ -384,10 +431,11 @@ namespace pickle
             if (first)
             {
                 sLoud.reset (p.loudness); sSus.reset (p.sustain); sFil.reset (p.filter);
-                sCru.reset (p.crunch); sScp.reset (p.scoop);
+                sCru.reset (p.crunch); sScp.reset (p.scoop); sVoi.reset (p.voice); sClp.reset (p.clip);
                 sActive.reset (p.active ? 1.0f : 0.0f); sVoice.reset (1.0f);
                 curOct = p.octave; first = false;
-                for (auto& c : ch) { c.setCrunch (knob01 (p.crunch)); c.setTone (filterPos (p.filter), knob01 (p.scoop)); c.setOctave (curOct); }
+                for (auto& c : ch) c.setOctave (curOct);
+                counter = 0; dirty = true;
             }
 
             for (int i = 0; i < numSamples; ++i)
@@ -408,14 +456,23 @@ namespace pickle
                 const float ld  = sLoud.next (p.loudness);
                 const float su  = sSus.next (p.sustain);
                 const float fi  = sFil.next (p.filter);
-                const float cr  = sCru.next (p.crunch);         // CRUNCH / SCOOP : potards lisses, appliques au circuit tous les 16 echantillons
-                const float sc  = sScp.next (p.scoop);
+                const float cr  = sCru.next (p.crunch), sc = sScp.next (p.scoop);
+                const float vo  = sVoi.next (p.voice),  cl = sClp.next (p.clip);
                 const float act = sActive.next (p.active ? 1.0f : 0.0f);
+                // filtres et gains : recalcules tous les 16 echantillons, seulement pendant qu'un potard bouge
                 if ((counter++ & 15) == 0)
-                    for (int c = 0; c < nCh; ++c) { ch[c].setTone (filterPos (fi), knob01 (sc)); ch[c].setCrunch (knob01 (cr)); }
-
-                const float atten = dbToGain (sustainDb (su));
-                const float out = dbToGain (loudnessDb (ld) + outTrim + crunchTrimDb (cr) + (curOct == 1 ? octTrim : (curOct == 2 ? octTrimBright : 0.0f))) * sVoice.s2;
+                {
+                    const float now[6] = { su, fi, cr, sc, vo, cl };
+                    for (int k = 0; k < 6; ++k) if (std::abs (now[k] - used[k]) > 1.0e-4f) dirty = true;
+                    if (dirty)
+                    {
+                        std::copy (now, now + 6, used); dirty = false;
+                        voicing.update (sr, sr * Oversampler4::factor, knob01 (su), knob01 (fi), knob01 (cr), knob01 (sc), knob01 (vo), knob01 (cl));
+                    }
+                    loudGain = dbToGain (loudnessDb (ld) + (curOct == 1 ? octTrim : (curOct == 2 ? octTrimBright : 0.0f)));
+                }
+                outGain += (loudGain - outGain) * 0.05f;        // pas de marche entre deux calculs
+                const float out = outGain * sVoice.s2;
 
                 float gg = 1.0f;
                 if (p.gate > 0)
@@ -436,7 +493,7 @@ namespace pickle
                 for (int c = 0; c < nCh; ++c)
                 {
                     const float x = io[c][i];
-                    const float wet = ch[c].process (x, atten) * out * gg;
+                    const float wet = ch[c].process (x, voicing) * out * gg;
                     float* dl = dryLine[c];
                     dl[dryPos] = x;
                     const float dry = dl[(dryPos + dryLen - dryDelay) % dryLen];
@@ -446,13 +503,8 @@ namespace pickle
             }
         }
 
-        float outTrim = -3.0f;      // calibrage : SUSTAIN / FILTER / LOUDNESS a midi ~ +4,5 dB au-dessus du bypass (tests/test_dsp.cpp)
-        // CRUNCH : le circuit est naturellement plus fort quand on tourne vers la droite (comme la pedale) ;
-        // au-dela de midi, leger rattrapage pour que la fin de course reste utilisable (mesure : tests/test_dsp.cpp)
-        float crunchTrimDb (float knob) const { const float k = knob01 (knob); return k <= 0.5f ? 0.0f : crunchTrimMax * (k - 0.5f) * 2.0f; }
-        float crunchTrimMax = -7.0f;   // CRUNCH 10 : -7 dB (sinon +14 dB au-dessus de midi, sustain a midi)
-        float octTrim = 1.5f;       // OCTAVE Fat : meme volume percu qu'en fuzz seule (tests)
-        float octTrimBright = 1.5f; // OCTAVE Bright
+        float octTrim = 0.0f;       // OCTAVE Fat : meme volume percu qu'en fuzz seule (tests)
+        float octTrimBright = 0.7f; // OCTAVE Bright
 
     private:
         static inline float safety (float x) noexcept
@@ -472,7 +524,10 @@ namespace pickle
         float dryLine[maxChannels][dryLen] {};
         int dryPos = 0, dryDelay = 32;
         Channel ch[maxChannels];
-        Smooth2 sLoud, sSus, sFil, sCru, sScp, sActive, sVoice;
+        Smooth2 sLoud, sSus, sFil, sCru, sScp, sVoi, sClp, sActive, sVoice;
+        Voicing voicing;
+        float used[6] {}, loudGain = 1.0f, outGain = 0.0f;
+        bool dirty = true;
         int curOct = 0;
         bool first = true;
         unsigned counter = 0;

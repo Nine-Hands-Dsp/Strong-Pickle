@@ -17,8 +17,8 @@ namespace
     const Colour screenInk (0xff9dff6e);     // texte de l'ecran : vert PICKLE lumineux sur la decoupe noire
     const Colour menuAccent (0xff8ee06a);   // pastille des en-tetes de menu (vert PICKLE)
 
-    const char* const valueIds[] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "gate", "octave" };
-    constexpr int numValueIds = 8;
+    const char* const valueIds[] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "gate", "octave", "voice", "clip" };
+    constexpr int numValueIds = 10;
 }
 
 //==============================================================================
@@ -328,6 +328,7 @@ String PickleAudioProcessorEditor::buildStatusLine() const
         const int o = roundToInt (v);
         return o == 1 ? "octave up fat" : (o == 2 ? "octave up bright" : "octave off");
     }
+    if (id == "voice" || id == "clip") return id + "  " + String (roundToInt (v * 10.0f)) + " %";
     if (id == "gate")     return "noise gate " + PickleAudioProcessor::gateNames()[jlimit (0, 3, roundToInt (v))].toLowerCase();
     return v > 0.5f ? "effect on" : "bypass";
 }
@@ -654,6 +655,18 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
     const char* gateNames[4] = { "Off", "Light (default)", "Medium", "Strong" };
     settings.addSectionHeader ("Noise gate");
     for (int i = 0; i < 4; ++i) NineHandsMenu::addItem (settings, 50 + i, gateNames[i], i == 0 ? NineHandsMenu::icoDot : NineHandsMenu::icoGate, true, gNow == i);
+    // reglages internes (sur la vraie pedale : deux petits potards sous le capot)
+    auto trimMenu = [&] (const char* title, int firstId, int rawIdx, int defStep)
+    {
+        settings.addSeparator();
+        settings.addSectionHeader (title);
+        const int now = roundToInt (proc.rawAt (rawIdx) / 2.5f);
+        const bool exact = std::abs (proc.rawAt (rawIdx) - (float) now * 2.5f) < 0.05f;
+        for (int i = 0; i < 5; ++i)
+            NineHandsMenu::addItem (settings, firstId + i, String (i * 25) + " %" + (i == defStep ? " (default)" : ""), NineHandsMenu::icoKnob, true, exact && now == i);
+    };
+    trimMenu ("Voice (internal)", 60, PickleAudioProcessor::rVoice, 0);
+    trimMenu ("Clip (internal)",  70, PickleAudioProcessor::rClip, 4);
     menu.addSubMenu ("Settings", settings);
     menu.addSeparator();
 
@@ -698,6 +711,8 @@ void PickleAudioProcessorEditor::showContextMenu (int learnIdx)
             else if (r == NineHandsWindow::idLatch)     pr.setParamValue ("midiFsMode", 0.0f);
             else if (r == NineHandsWindow::idMomentary) pr.setParamValue ("midiFsMode", 1.0f);
             else if (r >= 50 && r <= 53) pr.setParamValue ("gate", (float) (r - 50));
+            else if (r >= 60 && r <= 64) pr.setParamValue ("voice", (float) (r - 60) * 2.5f);
+            else if (r >= 70 && r <= 74) pr.setParamValue ("clip",  (float) (r - 70) * 2.5f);
             else if (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
             else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
             else if (r > 300 && r < 400)  pr.saveUserPreset (r - 300);

@@ -8,14 +8,14 @@
 
 //==============================================================================
 // STRONG PICKLE (NINE HANDS | DSP) - reproduction.
-// Voir README.md et PickleDSP.h.
+// Voir PickleDSP.h.
 //==============================================================================
 
 struct PicklePreset
 {
     const char* name;
     float loudness, sustain, filter;   // 0..10 comme sur la pedale
-    float crunch, scoop;               // v1.6 : petits potards 0..10
+    float crunch, scoop;               // petits potards 0..10 (v2.0 : crunch vers la droite = plus compresse, comme sur la MkII)
     int   octave = 0;                  // 0 = off, 1 = Fat, 2 = Bright (v1.4, inverseur 3 positions)
 };
 
@@ -63,7 +63,7 @@ public:
     void setParamValue (const juce::String& id, float plain);
 
     // anti-gel : pointeurs des parametres mis en cache au demarrage (aucune recherche par chaine dans processBlock)
-    enum RawIndex { rLoudness, rSustain, rFilter, rCrunch, rScoop, rActive, rMidiFsMode, rGate, rOctave, numRaw };
+    enum RawIndex { rLoudness, rSustain, rFilter, rCrunch, rScoop, rActive, rMidiFsMode, rGate, rOctave, rVoice, rClip, numRaw };
     float rawAt (int i) const { return rawPtr[i]->load (std::memory_order_relaxed); }
     float raw (const char* id) const
     {
@@ -71,7 +71,7 @@ public:
             if (std::strcmp (id, rawIds[i]) == 0) return rawAt (i);
         return apvts.getRawParameterValue (id)->load();
     }
-    static constexpr const char* rawIds[numRaw] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "midiFsMode", "gate", "octave" };
+    static constexpr const char* rawIds[numRaw] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "midiFsMode", "gate", "octave", "voice", "clip" };
     std::atomic<float>* rawPtr[numRaw] {};
 
     static juce::StringArray gateNames() { return { "Off", "Light", "Medium", "Strong" }; }
