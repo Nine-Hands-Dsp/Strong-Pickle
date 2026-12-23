@@ -1,5 +1,19 @@
 # StrongPickle – historique des modifications
 
+## 2.0.0 (24 déc. 2026)
+- Son entièrement refait : nouveau moteur (PickleDSP.h, valeurs dans PickleCalib.h) calé sur la Gherkin Fuzz MkII de Genome, clone de la Swollen Pickle MkII, d'après l'analyse Klone du 23 déc. 20h55. L'ancien modèle par composants (PickleCircuit.h) est retiré.
+- Mesures : 153 essais valides gardés ; les essais figés à −400 cents de Genome sont écartés. Écart moyen après calage : 1,8 dB sur le spectre, 0,1 dB sur le niveau. Sur la guitare, hors des passages utilisés pour le calage : cohérence de 0,94 à 1,00 et spectre à moins de 1 dB (100 Hz à 4 kHz).
+- LOUDNESS, SUSTAIN, FILTER, CRUNCH et SCOOP : courbes de la pédale, mêmes positions = même son.
+- CRUNCH dans le sens de la pédale (droite = plus compressé) ; anciens projets et presets utilisateur convertis (knobsVersion 3).
+- VOICE et CLIP, réglages internes de la MkII : clic droit > Settings, par pas de 25 % (défaut 0 % et 100 %), automatisables.
+- Volume : à réglage égal, environ 7 dB plus bas qu'en 1.9.2 (niveau de la pédale mesurée).
+- Presets d'usine réglés à nouveau pour le nouveau moteur ; Classic Pickle = tous les potards à midi.
+- OCTAVE : même circuit, niveau recalé sur la fuzz sans octave.
+- Processeur : environ 6 % d'un cœur en stéréo (12 à 25 % avant).
+- Extrapolé, faute de mesure valide : Sustain sous 20 % et au-dessus de 75 %, Loudness sous 7 % et au-dessus de 90 %, Crunch sous 30 %, Clip sous 10 %, positions intermédiaires de Voice. Combinaisons de plusieurs potards : déduites des mesures potard par potard.
+- Outils de calage dans tools/klone_fit.
+- Notice 2.0.0.
+
 ## 1.9.2 (20 déc. 2026)
 - Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
 
