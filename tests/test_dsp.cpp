@@ -62,11 +62,11 @@ static double sineGain (Params p, double f, float amp)
 int main()
 {
     Params p;
-    // 1. gain petits signaux (1 kHz) : course du SUSTAIN (v2.0 : ~51 dB)
+    // 1. gain petits signaux (1 kHz) : course du SUSTAIN (~52 dB)
     p.loudness = 5; p.filter = 5;
     p.sustain = 0;  double g0 = sineGain (p, 1000, 0.00003f);
     p.sustain = 10; double g10 = sineGain (p, 1000, 0.00003f);
-    printf ("petits signaux : sustain 0 = %.1f dB, sustain 10 = %.1f dB, ecart %.1f dB (v2.0 : 51)\n", g0, g10, g10 - g0);
+    printf ("petits signaux : sustain 0 = %.1f dB, sustain 10 = %.1f dB, ecart %.1f dB (attendu 52)\n", g0, g10, g10 - g0);
     for (float s : { 2.5f, 5.0f, 7.5f }) { p.sustain = s; printf ("   sustain %.1f : %.1f dB\n", s, sineGain (p, 1000, 0.00003f)); }
 
     // 2. niveau avec une guitare (accord, crete 0,3) : loudness midi ~ niveau du bypass

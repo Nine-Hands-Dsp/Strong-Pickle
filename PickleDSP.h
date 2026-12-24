@@ -2,8 +2,9 @@
 //==============================================================================
 // STRONG PICKLE (NINE HANDS | DSP) - moteur audio, sans dependance JUCE (testable hors plugin).
 // Reproduction Jumbo Fuzz MkII.
-// v2.0 : moteur. 2026) d'un clone de la MkII,
-//potard par potard et sur un enregistrement de guitare. Remplace le modele par
+// v2.0 : moteur,,
+// potard par potard et sur un enregistrement de guitare. v2.1 : calage conjoint des analyses du 23 et du
+// 24 dec. 2026 (Sustain 5 et Sustain 0 : reponse de chaque potard mesuree avec et sans saturation). Remplace le modele par
 // composants des versions 1.x (PickleCircuit.h). Structure :
 //  IN -> [OCTAVE] -> [sur-echantillonnage x4]
 //     -> passe-haut 2 x 2e ordre, passe-bas 2e ordre       (grave et aigu retires avant la fuzz)
@@ -11,7 +12,7 @@
 //     -> passe-haut, passe-bas 2e ordre -> CRUNCH / CLIP -> 2e ecretage
 //     -> tone stack FILTER (branche passe-bas + branche passe-haut)
 //     -> SCOOP / VOICE (bascule grave / aigu, passe-bas raide) -> 3e ecretage, franc
-//     -> [decimation] -> SCOOP (coupe-bas de sortie), egalisation fixe -> LOUDNESS -> OUT
+//     -> [decimation] -> passe-bas 2e ordre, SCOOP (coupe-bas de sortie), egalisation -> LOUDNESS -> OUT
 // Les valeurs sont dans PickleCalib.h (genere par tools/analyse_fit).
 // OCTAVE (ajout Strong Pickle) : dephaseur
 // (gains 1 et 0,78) et deux diodes Schottky : redressement double alternance, la frequence double, puis la
@@ -246,7 +247,7 @@ namespace pickle
     // Coefficients d'un reglage : calcules une fois, partages par les deux canaux
     struct Voicing
     {
-        enum { preHP1, preHP2, preLP, midHP, midLP, toneLP, tiltLo, tiltHi, lp6a, lp6b, lp6c, lpOut, numOs };
+        enum { preHP1, preHP2, preLP, midHP, midLP, toneLP, tiltLo, tiltHi, lp6a, lp6b, lp6c, lpOut, postLP, numOs };
         enum { scoopHP, eq1, eq2, eq3, eqHi, sub1, sub2, numPost };
         Biquad os[numOs], post[numPost];
         float g1 = 1, g2 = 1, g3 = 1, ta = 0, bias = 0, biasOut = 0, out = 1;
@@ -269,30 +270,34 @@ namespace pickle
             for (int i = 0; i < cal::numIds; ++i) v[i] = cal::base[i];
             const std::pair<const cal::Knob*, double> ks[] = { { &cal::kSustain, sus }, { &cal::kFilter, fil }, { &cal::kCrunch, cru },
                                                                { &cal::kScoop, scp }, { &cal::kVoice, voi }, { &cal::kClip, clp } };
+            double slp = 0.0;
             for (auto& [k, x] : ks)
                 for (int c = 0; c < k->nc; ++c)
                 {
                     const double d = pchip (k->x, k->c[c].y, k->n, x);
+                    if (k->c[c].id == cal::SLP) { slp = std::min (slp, d); continue; }   // passe-bas raide : le plus bas des potards l'emporte
                     if (k->c[c].mult) v[k->c[c].id] *= std::exp (d); else v[k->c[c].id] += d;
                 }
+            v[cal::SLP] *= std::exp (slp);
             using namespace cal;
             auto lim = [] (double f) { return std::min (22000.0, std::max (20.0, f)); };
             os[preHP1].highpass (srO, v[HP1F], v[HP1Q]);  os[preHP2].highpass (srO, v[HP2F], v[HP2Q]);
-            os[preLP].lowpass (srO, lim (v[LP1F]), v[LP1Q]);
-            os[midHP].highpass (srO, v[HP3F], v[HP3Q]);   os[midLP].lowpass (srO, lim (v[LP2F]), v[LP2Q]);
+            os[preLP].lowpass (srO, lim (v[LP1F]), std::min (2.0, v[LP1Q]));
+            os[midHP].highpass (srO, v[HP3F], v[HP3Q]);   os[midLP].lowpass (srO, lim (v[LP2F]), std::min (2.0, v[LP2Q]));
             // branche passe-haut du tone stack fondue dans toneHP (process) ; branche passe-bas : 2e ordre
-            os[toneLP].lowpass (srO, lim (v[TLF]), 0.6);
-            const double k = std::tan (pi * v[THF] / srO); thB = 1.0 / (1 + k); thA = (k - 1) / (1 + k);
+            os[toneLP].lowpass (srO, lim (v[TLF]), v[TLQ]);
+            const double k = std::tan (pi * std::min (v[THF], srO * 0.45) / srO); thB = 1.0 / (1 + k); thA = (k - 1) / (1 + k);
             tb = std::pow (10.0, v[TB] / 20);
             shelf (os[tiltLo], srO, 250.0, v[TILTL], false); shelf (os[tiltHi], srO, 1500.0, v[TILTH], true);
             const double fl = std::min (22000.0, std::max (300.0, v[SLP]));
             os[lp6a].lowpass (srO, fl, 0.5177); os[lp6b].lowpass (srO, fl, 0.7071); os[lp6c].lowpass (srO, fl, 1.9319);
             lowpass1 (os[lpOut], srO, lim (v[LP3F]));
+            os[postLP].lowpass (srO, lim (v[POF]), v[POQ]);
             g1 = (float) std::pow (10.0, v[G1] / 20); g2 = (float) std::pow (10.0, v[G2] / 20); g3 = (float) std::pow (10.0, v[G3] / 20);
             ta = (float) std::pow (10.0, v[TA] / 20);
             c1.set (v[N1]); c2.set (v[N2]); c3.set (v[N3]);
             bias = (float) v[BIAS]; biasOut = c2 (bias);
-            firstOrder (post[scoopHP], sr, 113.0, v[PPF]);
+            firstOrder (post[scoopHP], sr, v[PZF], v[PPF]);
             post[eq1].peak (sr, v[P1F], v[P1Q], v[P1G]); post[eq2].peak (sr, v[P2F], v[P2Q], v[P2G]); post[eq3].peak (sr, v[P3F], v[P3Q], v[P3G]);
             shelf (post[eqHi], sr, v[HSF], v[HSG], true);
             post[sub1].highpass (sr, 20.0, 0.5412); post[sub2].highpass (sr, 20.0, 1.3066);
@@ -364,7 +369,7 @@ namespace pickle
                 const double hp = v.thB * (s - thX) - v.thA * thY; thX = s; thY = hp;
                 s = v.ta * run (v, Voicing::toneLP, s) + v.tb * hp;
                 for (int k = Voicing::tiltLo; k <= Voicing::lpOut; ++k) s = run (v, k, s);
-                u = v.c3 ((float) s * v.g3);
+                u = (float) run (v, Voicing::postLP, v.c3 ((float) s * v.g3));
             }
             double y = os.down (up);
             for (int k = 0; k < Voicing::numPost; ++k) y = step (v.post[k], sp[k], y);
@@ -404,6 +409,7 @@ namespace pickle
             for (auto& c : ch) c.prepare (sr);
             for (auto* s : { &sLoud, &sSus, &sFil, &sCru, &sScp, &sVoi, &sClp })
                 s->setTime (sr, 14.0);
+            sScp.setTime (sr, 28.0);       // SCOOP deplace beaucoup le grave et l'aigu : plus lent, aucun clic
             sActive.setTime (sr, 3.0);
             sVoice.setTime (sr, 4.0);
             first = true; dirty = true; outGain = 0.0f;
@@ -459,8 +465,8 @@ namespace pickle
                 const float cr  = sCru.next (p.crunch), sc = sScp.next (p.scoop);
                 const float vo  = sVoi.next (p.voice),  cl = sClp.next (p.clip);
                 const float act = sActive.next (p.active ? 1.0f : 0.0f);
-                // filtres et gains : recalcules tous les 16 echantillons, seulement pendant qu'un potard bouge
-                if ((counter++ & 15) == 0)
+                // filtres et gains : recalcules tous les 4 echantillons, seulement pendant qu'un potard bouge
+                if ((counter++ & 3) == 0)
                 {
                     const float now[6] = { su, fi, cr, sc, vo, cl };
                     for (int k = 0; k < 6; ++k) if (std::abs (now[k] - used[k]) > 1.0e-4f) dirty = true;

@@ -1,5 +1,5 @@
 import numpy as np, ctypes, json, cma, sys, time
-lib=ctypes.CDLL('./m.so'); NP=lib.np(); N='HP1F HP1Q HP2F LP1F LP1Q G1 N1 HP3F LP2F LP2Q G2 N2 TA TLF TLQ TB THF TILTL TILTLF TILTH TILTHF SLP G3 N3 BIAS P1F P1Q P1G P2F P2Q P2G P3F P3Q P3G HSF HSG OHF OUT HP2Q HP3Q LP3F PPF PZF'.split(); assert len(N)==NP; I={n:i for i,n in enumerate(N)}
+lib=ctypes.CDLL('./m.so'); NP=lib.np(); N='HP1F HP1Q HP2F LP1F LP1Q G1 N1 HP3F LP2F LP2Q G2 N2 TA TLF TLQ TB THF TILTL TILTLF TILTH TILTHF SLP G3 N3 BIAS P1F P1Q P1G P2F P2Q P2G P3F P3Q P3G HSF HSG OHF OUT HP2Q HP3Q LP3F PPF PZF POF POQ'.split(); assert len(N)==NP; I={n:i for i,n in enumerate(N)}
 dp=ctypes.POINTER(ctypes.c_double); fp=ctypes.POINTER(ctypes.c_float)
 def meas(P,full=0):
     P=np.ascontiguousarray(P,float); O=np.zeros((len(P),38)); lib.meas(P.ctypes.data_as(dp),len(P),O.ctypes.data_as(dp),full); return O

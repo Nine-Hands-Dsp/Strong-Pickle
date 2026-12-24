@@ -1,5 +1,17 @@
 # StrongPickle – historique des modifications
 
+## 2.1.0 (24 déc. 2026)
+- Moteur, 23 déc. 20h55 (Sustain à 5, son saturé) et 24 déc. 13h52 (Sustain à 0, son non saturé, 204 essais sur 204 stables) : chaque potard est maintenant juste avec et sans saturation.
+- Écart moyen sur 222 réglages mesurés, 2.0.0 puis 2.1.0 : niveau 1,6 puis 0,2 dB ; spectre 2,1 puis 0,9 dB. Sur 4 réglages au hasard jamais utilisés pour le calage : niveau 3,2 puis 0,6 dB ; spectre 6,3 puis 1,4 dB.
+- LOUDNESS : loi exacte de la pédale mesurée (2.0.0 : jusqu'à 7,5 dB trop bas entre 10 et 45 %), avec sa montée de 8 dB entre 47 et 50 %.
+- CRUNCH, CLIP, SCOOP : niveau juste quand le Sustain est bas (écarts de 4 à 6 dB en 2.0.0). FILTER : bas de course corrigé (8,5 dB).
+- SUSTAIN : 0 à 5 et 5 à 10 mesurés sur toute la course ; bandes extrêmes (sous 63 Hz, au-dessus de 6 kHz) corrigées.
+- Structure : 1er et 3e écrêtages plus francs, passe-bas 2e ordre après le dernier écrêtage, passe-bas raides de FILTER et SCOOP non cumulés (combinaisons de potards justes).
+- Presets d'usine : Loudness de Smooth Low Fuzz 6 → 6,5 et Amp Pusher 8 → 9,5, pour garder leur volume.
+- Aucun clic au changement brusque de SCOOP (lissage 28 ms, filtres recalculés tous les 4 échantillons pendant un mouvement).
+- Reste : sur l'enregistrement de guitare, le détail de la distorsion entre 2 et 4 kHz est un peu moins proche qu'en 2.0.0 (cohérence 0,83 à 0,94 contre 0,94 à 0,98), le spectre y restant à moins de 1 dB. Voice : une seule position mesurée (10), positions intermédiaires interpolées.
+- Notice 2.1.0.
+
 ## 2.0.0 (24 déc. 2026)
 - Son entièrement refait : nouveau moteur.
 - LOUDNESS, SUSTAIN, FILTER, CRUNCH et SCOOP : courbes de la pédale, mêmes positions = même son.
