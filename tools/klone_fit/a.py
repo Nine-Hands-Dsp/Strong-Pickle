@@ -11,7 +11,7 @@ logn={'HP2Q','HP3Q','LP3F','HP1F','HP1Q','HP2F','LP1F','LP1Q','N1','HP3F','LP2F'
 sc={n:.3 for n in logn}; sc.update(G1=5,G2=5,TA=5,TB=1e-3,G3=5,BIAS=.02,P1G=1,P2G=1,P3G=1,HSG=1,OUT=2)
 lo=dict(HP2Q=.4,HP3Q=.4,HP1Q=.5,LP1Q=.5,LP2Q=.5,N1=1,N2=1,N3=1,P1Q=.3,P2Q=.3,P3Q=.3); hi=dict(HP2Q=2,HP3Q=2,LP3F=40000,HP1Q=2,LP1Q=1.3,LP2Q=1.3,N1=20,N2=20,N3=30,LP1F=40000,LP2F=40000,P1Q=4,P2Q=4,P3Q=4,BIAS=.3)
 def base():
-    p=np.zeros(NP); p[I['TLQ']]=.6; p[I['TILTLF']]=250;p[I['TILTHF']]=1500;p[I['SLP']]=22000;p[I['OHF']]=20;p[I['PPF']]=113;p[I['PZF']]=113; return p
+    p=np.zeros(NP); p[I['TLQ']]=.6; p[I['TILTLF']]=250;p[I['TILTHF']]=1500;p[I['SLP']]=22000;p[I['OHF']]=20;p[I['PPF']]=113;p[I['PZF']]=113; p[I['POF']]=22000;p[I['POQ']]=.7; return p
 def dec(x):
     q={}
     for n,v in zip(names,x):

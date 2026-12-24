@@ -22,12 +22,12 @@ struct Up{static const int T=64;float h[T],hu[2*T/OS]={},hd[2*T]={};int pu=0,pd=
  float dn(const float*i){for(int k=0;k<OS;k++){pd=(pd+T-1)%T;hd[pd]=hd[pd+T]=i[k];}float a=0;for(int k=0;k<T;k++)a+=h[k]*hd[pd+k];return a;}};
 static inline double clip(double x,double n){double a=fabs(x);if(a<1e-9)return x;if(a>50)return copysign(1.0,x);return x*pow(1+pow(a,n),-1/n);}
 enum{ // parametres effectifs (deja evalues pour un reglage)
- HP1F,HP1Q,HP2F,LP1F,LP1Q,G1,N1,HP3F,LP2F,LP2Q,G2,N2,TA,TLF,TLQ,TB,THF,TILTL,TILTLF,TILTH,TILTHF,SLP,G3,N3,BIAS,P1F,P1Q,P1G,P2F,P2Q,P2G,P3F,P3Q,P3G,HSF,HSG,OHF,OUT,HP2Q,HP3Q,LP3F,PPF,PZF,NP};
-struct Mod{Up os;Bq l3,a,b,c,d,e,tl,th,sl,sh,s1,s2,s3,p1,p2,p3,hs,oh1,oh2,pre2,dc;double G1_,G2_,G3_,n1,n2,n3,ta,tb,bias,out,cb;
- Mod(const double*p){a.hp(p[HP1F],p[HP1Q]);b.hp(p[HP2F],p[HP2Q]);c.lp(p[LP1F],p[LP1Q]);d.hp(p[HP3F],p[HP3Q]);l3.lp1(p[LP3F]);e.lp(p[LP2F],p[LP2Q]);tl.lp(p[TLF],p[TLQ]);th.hp1(p[THF]);sl.ls(p[TILTLF],p[TILTL]);sh.hs(p[TILTHF],p[TILTH]);
+ HP1F,HP1Q,HP2F,LP1F,LP1Q,G1,N1,HP3F,LP2F,LP2Q,G2,N2,TA,TLF,TLQ,TB,THF,TILTL,TILTLF,TILTH,TILTHF,SLP,G3,N3,BIAS,P1F,P1Q,P1G,P2F,P2Q,P2G,P3F,P3Q,P3G,HSF,HSG,OHF,OUT,HP2Q,HP3Q,LP3F,PPF,PZF,POF,POQ,NP};
+struct Mod{Up os;Bq po,l3,a,b,c,d,e,tl,th,sl,sh,s1,s2,s3,p1,p2,p3,hs,oh1,oh2,pre2,dc;double G1_,G2_,G3_,n1,n2,n3,ta,tb,bias,out,cb;
+ Mod(const double*p){a.hp(p[HP1F],p[HP1Q]);b.hp(p[HP2F],p[HP2Q]);c.lp(p[LP1F],p[LP1Q]);d.hp(p[HP3F],p[HP3Q]);l3.lp1(p[LP3F]);po.lp(p[POF],p[POQ]);e.lp(p[LP2F],p[LP2Q]);tl.lp(p[TLF],p[TLQ]);th.hp1(p[THF]);sl.ls(p[TILTLF],p[TILTL]);sh.hs(p[TILTHF],p[TILTH]);
   s1.lp(p[SLP],.5177);s2.lp(p[SLP],.7071);s3.lp(p[SLP],1.9319);p1.pk(p[P1F],p[P1Q],p[P1G]);p2.pk(p[P2F],p[P2Q],p[P2G]);p3.pk(p[P3F],p[P3Q],p[P3G]);hs.hs(p[HSF],p[HSG]);oh1.hp(p[OHF],.5412);oh2.hp(p[OHF],1.3066);dc.hp1(5);
   auto g=[](double d){return pow(10,d/20);};G1_=g(p[G1]);G2_=g(p[G2]);G3_=g(p[G3]);n1=p[N1];n2=p[N2];n3=p[N3];ta=g(p[TA]);tb=g(p[TB]);bias=p[BIAS];out=g(p[OUT]);cb=clip(bias,n2);}
- float s(float x){float u[OS];os.up(x,u);for(int i=0;i<OS;i++){double v=c.p(b.p(a.p(u[i])));v=clip(v*G1_,n1);v=e.p(d.p(v));v=clip(v*G2_+bias,n2)-cb;v=ta*tl.p(v)+tb*th.p(v);v=s3.p(s2.p(s1.p(sh.p(sl.p(v)))));v=clip(l3.p(v)*G3_,n3);u[i]=v;}
+ float s(float x){float u[OS];os.up(x,u);for(int i=0;i<OS;i++){double v=c.p(b.p(a.p(u[i])));v=clip(v*G1_,n1);v=e.p(d.p(v));v=clip(v*G2_+bias,n2)-cb;v=ta*tl.p(v)+tb*th.p(v);v=s3.p(s2.p(s1.p(sh.p(sl.p(v)))));v=clip(l3.p(v)*G3_,n3);u[i]=po.p(v);}
   double y=os.dn(u);return y;}
 };
 // post EQ a la frequence du projet

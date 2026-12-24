@@ -9,17 +9,17 @@ using namespace juce;
 //==============================================================================
 static const PicklePreset factoryPresets[] =
 {
-    // v2.0 : moteur recale sur la Swollen Pickle MkII. CRUNCH vers la droite = plus compresse (sens de la pedale).
+    // v2.1 : moteur recale sur la Swollen Pickle MkII. CRUNCH vers la droite = plus compresse (sens de la pedale).
     //  nom                      loud  sust  filt  crunch scoop  octave
     { "Classic Pickle",          5.0f, 5.0f, 5.0f, 5.0f,  5.0f },   // tous les potards a midi
     { "Siamese Dream",           5.0f, 7.0f, 5.5f, 10.f,  5.0f },   // Big Muff op-amp de Corgan : sustain vers 14 h, tone a midi, mediums a peine creuses, compresse
-    { "Smooth Low Fuzz",         6.0f, 2.5f, 5.0f, 8.0f,  5.0f },   // sustain vers 9 h : fuzz lisse
+    { "Smooth Low Fuzz",         6.5f, 2.5f, 5.0f, 8.0f,  5.0f },   // sustain vers 9 h : fuzz lisse
     { "Sputter Zone",            5.5f, 4.0f, 5.5f, 2.0f,  5.0f },   // sustain sous midi, crunch bas : les fins de notes se cassent
     { "Open Crunch",             5.0f, 4.0f, 6.0f, 0.0f,  5.0f },
     { "Scooped Power Chords",    5.0f, 7.0f, 6.0f, 8.0f,  7.0f },
     { "Dark Wool",               6.0f, 6.0f, 2.0f, 8.0f,  5.0f },
     { "Bright Lead",             5.5f, 8.5f, 7.5f, 5.0f,  4.0f },
-    { "Amp Pusher",              8.0f, 1.5f, 6.5f, 5.0f,  5.0f },   // peu de fuzz, beaucoup de volume devant un ampli deja sature
+    { "Amp Pusher",              9.5f, 1.5f, 6.5f, 5.0f,  5.0f },   // peu de fuzz, beaucoup de volume devant un ampli deja sature
     { "Bass Pickle",             5.0f, 4.0f, 3.5f, 8.0f,  6.0f },
     { "Doom Sludge",             6.0f, 10.f, 4.5f, 10.f,  7.0f },
     { "7 Words",                 5.0f, 6.0f, 6.0f, 5.0f,  4.5f },   // Deftones, intro de 7 Words (Adrenaline) : riff hache, epais et net, mediums presents

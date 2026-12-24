@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 2 else None
 OUT = sys.argv[-1]
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 TMP = os.path.dirname(os.path.abspath(OUT))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 
@@ -141,10 +141,10 @@ def table(rows, widths, header=True, small=False):
 # ---------- donnees (identiques au code livre : PluginProcessor.cpp) ----------
 FACTORY = [  # nom, loudness, sustain, filter, crunch, scoop, octave (v2.0 : memes valeurs que PluginProcessor.cpp)
     ("Classic Pickle",       5.0, 5.0, 5.0, 5.0, 5.0, 0), ("Siamese Dream",        5.0, 7.0, 5.5, 10.0, 5.0, 0),
-    ("Smooth Low Fuzz",      6.0, 2.5, 5.0, 8.0, 5.0, 0), ("Sputter Zone",         5.5, 4.0, 5.5, 2.0, 5.0, 0),
+    ("Smooth Low Fuzz",      6.5, 2.5, 5.0, 8.0, 5.0, 0), ("Sputter Zone",         5.5, 4.0, 5.5, 2.0, 5.0, 0),
     ("Open Crunch",          5.0, 4.0, 6.0, 0.0, 5.0, 0), ("Scooped Power Chords", 5.0, 7.0, 6.0, 8.0, 7.0, 0),
     ("Dark Wool",            6.0, 6.0, 2.0, 8.0, 5.0, 0), ("Bright Lead",          5.5, 8.5, 7.5, 5.0, 4.0, 0),
-    ("Amp Pusher",           8.0, 1.5, 6.5, 5.0, 5.0, 0), ("Bass Pickle",          5.0, 4.0, 3.5, 8.0, 6.0, 0),
+    ("Amp Pusher",           9.5, 1.5, 6.5, 5.0, 5.0, 0), ("Bass Pickle",          5.0, 4.0, 3.5, 8.0, 6.0, 0),
     ("Doom Sludge",          6.0, 10.0, 4.5, 10.0, 7.0, 0), ("7 Words",              5.0, 6.0, 6.0, 5.0, 4.5, 0),
     ("Octave Lead",          5.0, 7.5, 6.5, 10.0, 5.0, 1)]
 FACT_DESC = {
@@ -279,10 +279,10 @@ T = {
  ctl_t="4. Les commandes en détail",
  ctl=[("SUSTAIN", "Règle la quantité de fuzz : c'est le gain devant le premier étage d'écrêtage. En début de course, la fuzz est légère et suit votre jeu ; vers 20 – 30 %, elle devient franche ; à midi, le son est carré et tient longtemps ; au-delà, le niveau ne monte presque plus mais les notes tiennent encore plus et le grave comme l'aigu s'élargissent."),
       ("FILTER", "La tonalité de la famille Big Muff : un fondu entre une branche grave et une branche aiguë. Tout à gauche, il ne reste que le grave et le bas-médium ; à midi, la fuzz est pleine et un peu voilée ; à droite, l'attaque et le grain ressortent."),
-      ("LOUDNESS", "Volume de sortie. 0 = coupé ; à midi, la fuzz est à peu près au niveau du son en bypass ; à fond, elle est environ 12 dB plus forte."),
-      ("Petit potard CRUNCH", "Règle la compression de la fuzz. <b>Vers la gauche</b> : saturation un peu plus douce, qui laisse passer davantage les nuances. <b>Vers la droite</b> : fuzz plus compressée, plus franche, avec un peu plus de grave et d'aigu. L'effet est volontairement subtil, comme sur la pédale."),
+      ("LOUDNESS", "Volume de sortie. 0 = coupé ; à midi, la fuzz est à peu près au niveau du son en bypass ; à fond, elle est 12 dB plus forte. Comme sur l'appareil mesuré, le volume monte d'un coup d'environ 8 dB juste avant midi (entre 47 et 50 %) : la plage utile est de midi à fond."),
+      ("Petit potard CRUNCH", "Règle la compression de la fuzz. <b>Vers la gauche</b> : saturation un peu plus douce, qui laisse passer davantage les nuances. <b>Vers la droite</b> : fuzz plus compressée, plus franche, avec un peu plus de grave et d'aigu. L'effet est subtil quand le Sustain est haut ; Sustain bas, tourner Crunch vers la gauche baisse aussi le niveau, jusqu'à 9 dB, comme sur la pédale."),
       ("Petit potard SCOOP", "Règle l'équilibre entre grave et médiums. <b>Vers la gauche</b> : le grave s'allège et les médiums passent devant, idéal dans un mix chargé. <b>À midi</b> : la voix classique. <b>Vers la droite</b> : le grave gonfle ; au-delà de 80 %, l'aigu se coupe nettement et la fuzz devient très sombre."),
-      ("Voice et Clip (réglages internes)", "Sur la vraie MkII, ce sont deux petits réglages sous le capot. Ici : clic droit &gt; <b>Settings</b>, par pas de 25 %. <b>Voice</b> (0 % par défaut) met les médiums et l'aigu en avant dans la fuzz. <b>Clip</b> (100 % par défaut) règle la dureté de l'écrêtage : en le baissant, la fuzz devient plus douce et son grave s'amincit. Les deux sont aussi automatisables et enregistrés avec le projet et vos presets."),
+      ("Voice et Clip (réglages internes)", "Sur la vraie MkII, ce sont deux petits réglages sous le capot. Ici : clic droit &gt; <b>Settings</b>, par pas de 25 %. <b>Voice</b> (0 % par défaut) met les médiums et l'aigu en avant dans la fuzz. <b>Clip</b> (100 % par défaut) règle la dureté de l'écrêtage : en le baissant, la fuzz devient plus douce ; Sustain bas, le niveau baisse aussi. Les deux sont aussi automatisables et enregistrés avec le projet et vos presets."),
       ("Projets et presets d'avant la 2.0", "Le potard <b>Crunch</b> tourne maintenant dans le sens de la pédale (droite = compressé) : les anciens réglages sont retournés automatiquement à l'ouverture. Le son et le volume changent, puisque le moteur est nouveau : à réglage égal, la fuzz sort environ 7 dB plus bas qu'avant ; remontez Loudness au besoin."),
       ("Inverseur OCTAVE", "Un inverseur à 3 positions avec les deux voix de la Fulltone Ultimate Octave (son inverseur Fat / Bright). <b>Milieu</b> : sans octave, la Swollen Pickle seule. <b>En haut, FAT</b> et <b>en bas, BRIGHT</b> : l'octave au-dessus. Avant le Sustain, un déphaseur (sorties collecteur et émetteur, légèrement déséquilibrées comme sur un vrai circuit) attaque deux diodes Schottky sur une charge commune : les deux alternances sont repliées vers le haut, la fréquence double (une octave au-dessus), puis la fuzz l'écrête. Le condensateur de liaison après le redresseur fait la voix : <b>Fat</b> = 15 nF, l'octave pleine avec son grave et un peu de la note d'origine ; <b>Bright</b> = 1 nF, une octave plus fine et plus perçante où la note d'origine disparaît presque. Le redresseur est calculé en sur-échantillonnage x4. Le résultat est le meilleur sur des notes seules, micro manche, au-delà de la 12e case ; les notes graves et les accords donnent une fuzz rugueuse aux accents de modulateur en anneau, et le seuil des diodes fait crachoter la fin des notes, comme sur la pédale. Le niveau est calé sur celui de la fuzz sans octave. Un clic dans la moitié haute de l'inverseur le monte d'un cran, dans la moitié basse le descend d'un cran.")],
  sw_cap="Petits potards : Crunch et Scoop à midi, Crunch à 0, puis Crunch à 80 % et Scoop à 70 %.",
@@ -318,7 +318,7 @@ T = {
  tech=[["Format", "VST3 (Windows 64 bits, macOS universel)"], ["Canaux", "Mono ou stéréo"],
        ["Latence", "32 échantillons (filtre de sur-échantillonnage), annoncée au DAW"], ["Commandes", "Loudness, Sustain, Filter, Crunch, Scoop, Octave ; Voice et Clip dans Settings"],
        ["Loudness", "coupé à environ +12 dB par rapport à midi"],
-       ["Traitement", "trois étages d'écrêtage et leurs filtres, calés sur des mesures de la MkII ; Octave : déphaseur et redresseur Schottky ; sur-échantillonnage x4, paramètres lissés"], ["Processeur", "environ 6 % d'un cœur à 48 kHz (stéréo), selon l'ordinateur"],
+       ["Traitement", "trois étages d'écrêtage et leurs filtres, calés sur des mesures de la MkII ; Octave : déphaseur et redresseur Schottky ; sur-échantillonnage x4, paramètres lissés"], ["Processeur", "environ 9 % d'un cœur à 48 kHz (stéréo), selon l'ordinateur"],
        ["MIDI", "tous les canaux ; MIDI Learn sur les 7 commandes (rien d'assigné par défaut), CC 14 bits"],
        ["Fenêtre", "Plugin size 60 % / 75 % / 100 %, taille par défaut des nouvelles fenêtres au choix (60 % au départ), jusqu'à 150 %, jamais sous 60 % ; anti-gel v2 sous Windows"]]),
 }
