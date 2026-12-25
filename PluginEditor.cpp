@@ -1,7 +1,6 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include "Layout.h"
-#include "WigaWindowSize.h"
 
 using namespace juce;
 
@@ -213,11 +212,11 @@ PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     voiceSwitch.onUserChange = [this] { proc.currentPreset = -1; };
     addAndMakeVisible (voiceSwitch);
     footswitch.onRightClick = [this] { showContextMenu (PickleAudioProcessor::lFoot); };
-    footswitch.onUserChange = [this] { proc.currentPreset = -1; };
     addAndMakeVisible (footswitch);
 
     for (int i = 0; i < numValueIds; ++i) lastValues[i] = proc.raw (valueIds[i]);
     lastPresetCounter = proc.presetCounter.load();
+    lastPreset = buildPresetLine();
     lastMidiCount = proc.midiCounter.load();
     ledLevel = proc.rawAt (PickleAudioProcessor::rActive) > 0.5f ? 1.0f : 0.0f;
     octLedLevel = (ledLevel > 0.5f && roundToInt (proc.rawAt (PickleAudioProcessor::rOctave)) != 0) ? 1.0f : 0.0f;
@@ -270,6 +269,14 @@ float PickleAudioProcessorEditor::physicalScale() const
 }
 
 void PickleAudioProcessorEditor::showStatus() { statusUntil = Time::getMillisecondCounterHiRes() + 2500.0; }
+
+// message bref a la place du nom du preset
+void PickleAudioProcessorEditor::say (const String& text)
+{
+    learnLine = text;
+    learnLineUntil = statusUntil = Time::getMillisecondCounterHiRes() + 1800.0;
+    lastPresetCounter = proc.presetCounter.load();
+}
 
 //==============================================================================
 // Caches d'affichage (reconstruits par le timer seulement)
@@ -361,12 +368,8 @@ String PickleAudioProcessorEditor::buildStatusLine() const
 
 String PickleAudioProcessorEditor::buildPresetLine() const
 {
-    const int cp = proc.currentPreset.load();
-    String s;
-    if (cp >= 0 && cp < PickleAudioProcessor::getNumFactoryPresets())
-        s << "P" << (cp + 1) << "  " << PickleAudioProcessor::getFactoryPreset (cp).name;
-    else if (cp > 100) s << "User " << (cp - 100);
-    else               s << "Edited";
+    String s = proc.presets.line (proc.currentPreset.load(), PickleAudioProcessor::getNumFactoryPresets(),
+                                  [] (int i) { return "P" + String (i + 1) + "  " + PickleAudioProcessor::getFactoryPreset (i).name; });
     if (proc.rawAt (PickleAudioProcessor::rActive) < 0.5f) s << "  (Bypass)";
     return s;
 }
@@ -383,6 +386,7 @@ void PickleAudioProcessorEditor::timerCallback()
         if (pc != glowPc) setGlowPercent (pc);
     }
     hostLock.track (*this);
+    sizeKeeper.tick (*this, getHeight(), [this] { return sizeHeight (NineHandsWindow::openIndex (JucePlugin_Name, proc.uiSizeIdx.load(), numSizes)); }, [this] (int h) { setScaledHeight (h); });
 
     if (resizeSettle > 0 && --resizeSettle == 0) rebuildCaches();
     else if (resizeSettle == 0 && now - lastScaleCheckMs > 250.0)
@@ -408,8 +412,12 @@ void PickleAudioProcessorEditor::timerCallback()
         if (std::abs (v - lastValues[i]) > 1.0e-4f) { lastValues[i] = v; changed = i; ++numChanged; }
     }
     const int pcount = proc.presetCounter.load();
-    if (pcount != lastPresetCounter) { lastPresetCounter = pcount; numChanged = 0; }
-    if (numChanged == 1) { lastChanged = changed; showStatus(); learnLineUntil = 0.0; }
+    if (pcount != lastPresetCounter) { lastPresetCounter = pcount; numChanged = 0; statusUntil = learnLineUntil = 0.0; }       // preset charge : son nom tout de suite
+    if (numChanged == 1)
+    {
+        lastChanged = changed; showStatus(); learnLineUntil = 0.0;
+        if (changed != 6 && changed != 7) proc.currentPreset = NineHandsPresets::editedIndex;       // reglage du preset (hors ACTIVE et GATE) : son nom reste affiche, suivi de « * »
+    }
     for (int i = 0; i < PickleAudioProcessor::numRamped; ++i)
         if (knobs[i]->isDragging()) { lastChanged = i; showStatus(); learnLineUntil = 0.0; }
 
@@ -433,7 +441,6 @@ void PickleAudioProcessorEditor::timerCallback()
 
     // anti-scintillement (regle du 6 dec. 2026) : jamais les deux textes en meme temps, pas de fondu croise.
     // La ligne d'etat remplace le nom du preset tout de suite et le nom revient ~2,5 s apres le dernier reglage.
-    statusAlpha = now < statusUntil ? 1.0f : 0.0f;
 
     // LED verte + PICKLE vert = effet actif ; LED d'octave = octave en service (Fat ou Bright) et effet actif
     const bool on = proc.rawAt (PickleAudioProcessor::rActive) > 0.5f;
@@ -457,6 +464,7 @@ void PickleAudioProcessorEditor::timerCallback()
     }
 
     const auto l1 = (learnLineUntil > 0.0 && now < learnLineUntil + 800.0 ? learnLine : buildStatusLine()), pl = buildPresetLine();
+    statusAlpha = now < statusUntil && l1.isNotEmpty() ? 1.0f : 0.0f;       // la ligne d'etat remplace le nom du preset (sans fondu, jamais d'ecran vide) ; les fleches restent
     const bool textChanged = l1 != lastLine1;
     lastLine1 = l1;
     if (std::abs (statusAlpha - drawnStatus) > 0.003f || (statusAlpha > 0.0f && textChanged))
@@ -498,20 +506,17 @@ void PickleAudioProcessorEditor::drawGlows (Graphics& g)
 
 void PickleAudioProcessorEditor::drawStatus (Graphics& g)
 {
-    // ecran unique : la ligne d'etat remplace la barre de presets, sans fondu croise
+    // ecran unique : la ligne d'etat remplace le nom du preset entre les fleches
     // la decoupe noire de l'ecran est cuite dans le fond : seul le texte est dessine
     const auto r = barRect;
-    const float a = statusAlpha;
-    if (a <= 0.0f) return;
+    if (statusAlpha <= 0.0f) return;
     g.setFont (Font (FontOptions (labelFace).withHeight (barFont)));
-    g.setColour (screenInk.withAlpha (a));
-    g.drawFittedText (lastLine1, r.reduced (r.getHeight() * 0.5f, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
+    g.setColour (screenInk);
+    g.drawFittedText (lastLine1, r.reduced (30.0f, 0.0f).toNearestInt(), Justification::centred, 1, 0.6f);
 }
 
 void PickleAudioProcessorEditor::drawPresetBar (Graphics& g)
 {
-    const float a = 1.0f - statusAlpha;                 // la barre de presets revient quand la ligne d'etat s'efface
-    if (a <= 0.0f) return;
     const auto r = barRect;
     const float aw = 30.0f;
     auto arrow = [&] (Rectangle<float> ar, bool left, bool hot)
@@ -519,13 +524,14 @@ void PickleAudioProcessorEditor::drawPresetBar (Graphics& g)
         Path p; const auto c = ar.getCentre(); const float sz = 5.5f;
         if (left) p.addTriangle (c.x + sz * 0.6f, c.y - sz, c.x + sz * 0.6f, c.y + sz, c.x - sz * 0.8f, c.y);
         else      p.addTriangle (c.x - sz * 0.6f, c.y - sz, c.x - sz * 0.6f, c.y + sz, c.x + sz * 0.8f, c.y);
-        g.setColour (screenInk.withAlpha ((hot ? 1.0f : 0.6f) * a));
+        g.setColour (screenInk.withAlpha (hot ? 1.0f : 0.6f));
         g.fillPath (p);
     };
     arrow (r.withWidth (aw), true, hoverZone == 1);
     arrow (r.withTrimmedLeft (r.getWidth() - aw), false, hoverZone == 3);
+    if (statusAlpha > 0.0f) return;                     // la ligne d'etat est ecrite entre les fleches (drawStatus)
     g.setFont (Font (FontOptions (labelFace).withHeight (barFont)));
-    g.setColour ((midiFlash > 0 ? Colour (0xffc8ff9c) : screenInk).withAlpha ((hoverZone == 2 ? 1.0f : 0.92f) * a));
+    g.setColour ((midiFlash > 0 ? Colour (0xffc8ff9c) : screenInk).withAlpha (hoverZone == 2 ? 1.0f : 0.92f));
     g.drawFittedText (lastPreset, r.reduced (aw, 0.0f).toNearestInt(), Justification::centred, 1, 0.7f);
 }
 
@@ -571,11 +577,7 @@ void PickleAudioProcessorEditor::mouseDown (const MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) { showContextMenu(); return; }
     const float s = (float) getHeight() / baseH;
-    if (statusAlpha > 0.0f && barRect.contains (e.position / s))
-    {   // la ligne d'etat ne bloque pas : un clic fait revenir la barre de presets
-        statusUntil = 0.0; learnLineUntil = 0.0;
-        return;
-    }
+    if (barRect.contains (e.position / s)) statusUntil = learnLineUntil = 0.0;       // la ligne d'etat ne bloque pas les clics
     switch (presetZoneAt (e.position / s))
     {
         case 1: stepPreset (-1); break;
@@ -587,10 +589,7 @@ void PickleAudioProcessorEditor::mouseDown (const MouseEvent& e)
 
 void PickleAudioProcessorEditor::stepPreset (int delta)
 {
-    const int n = PickleAudioProcessor::getNumFactoryPresets();
-    int cp = proc.currentPreset.load();
-    if (cp < 0 || cp >= n) cp = delta > 0 ? -1 : 0;
-    proc.applyFactoryPreset ((cp + delta + n) % n);
+    userPresets.step (delta, proc.currentPreset.load(), PickleAudioProcessor::getNumFactoryPresets(), [this] (int i) { proc.applyFactoryPreset (i); });
 }
 
 void PickleAudioProcessorEditor::showPresetMenu()
@@ -598,29 +597,17 @@ void PickleAudioProcessorEditor::showPresetMenu()
     PopupMenu m;
     m.setLookAndFeel (&menuLnf);
     NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPreset, menuAccent, "Presets", buildPresetLine());
-    m.addSectionHeader ("Factory presets");
+    m.addSectionHeader ("Factory Presets");
     for (int i = 0; i < PickleAudioProcessor::getNumFactoryPresets(); ++i)
-        m.addItem (100 + i, String (i + 1) + ". " + PickleAudioProcessor::getFactoryPreset (i).name, true, proc.currentPreset.load() == i);
+        NineHandsMenu::addItem (m, 100 + i, String (i + 1) + ". " + PickleAudioProcessor::getFactoryPreset (i).name, NineHandsMenu::icoDot, true, proc.currentPreset.load() == i);
     m.addSeparator();
-    PopupMenu load, save;
-    for (int slot = 1; slot <= 9; ++slot)
-    {
-        const bool exists = proc.hasUserPreset (slot);
-        load.addItem (200 + slot, "User " + String (slot) + (exists ? "" : "  (empty)"), exists, proc.currentPreset.load() == 100 + slot);
-        save.addItem (300 + slot, "User " + String (slot) + (exists ? "  (overwrite)" : ""));
-    }
-    m.addSubMenu ("Load user preset", load);
-    m.addSubMenu ("Save user preset", save);
-
-    m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (scaled (presetRect))),
+    userPresets.add (m, proc.currentPreset.load());
+    m.showMenuAsync (NineHandsWindow::centredOn (m, menuLnf, localAreaToGlobal (scaled (presetRect))),
         [safe = Component::SafePointer<PickleAudioProcessorEditor> (this)] (int r)
         {
-            if (safe == nullptr || r == 0) return;
+            if (safe == nullptr || r == 0 || safe->userPresets.handle (r)) return;
             auto& pr = safe->proc;
             if      (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
-            else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
-            else if (r > 300 && r < 400)  pr.saveUserPreset (r - 300);
-            safe->showStatus();
         });
 }
 
@@ -646,7 +633,7 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
     auto ccText = [this] (int i)
     {
         const int cc = proc.ccMap[i].load();
-        return cc >= 0 ? "CC " + String (cc) : String ("not assigned");
+        return cc >= 0 ? "CC " + String (cc) : String ("Not Assigned");
     };
     const int lt = proc.learnTarget.load();
     if (learnIdx >= 0)
@@ -658,25 +645,17 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
         addHeader (menu, menuLnf.f, ico, menuAccent, name, "MIDI: " + ccText (learnIdx));
         menu.addItem (1000 + learnIdx, "MIDI Learn: " + name, true, lt == learnIdx);
         menu.addItem (1100 + learnIdx, "Clear MIDI: " + name, proc.ccMap[learnIdx].load() >= 0);
-        menu.addItem (1200, "Cancel MIDI learn", lt >= 0);
+        menu.addItem (1200, "Cancel MIDI Learn", lt >= 0);
         return menu;
     }
 
     // menu de la pedale (tronc commun) : presets, reglages propres, MIDI, Plugin size, Glow intensity
-    addHeader (menu, menuLnf.f, icoPedal, menuAccent, "Strong Pickle", "Jumbo fuzz  v" + String (JucePlugin_VersionString));
+    addHeader (menu, menuLnf.f, icoPedal, menuAccent, "Strong Pickle", "Jumbo Fuzz  v" + String (JucePlugin_VersionString));
     PopupMenu factory;
     for (int i = 0; i < PickleAudioProcessor::getNumFactoryPresets(); ++i)
         NineHandsMenu::addItem (factory, 100 + i, String (i + 1) + ". " + PickleAudioProcessor::getFactoryPreset (i).name, NineHandsMenu::icoDot, true, proc.currentPreset.load() == i);
-    menu.addSubMenu ("Factory presets", factory);
-    PopupMenu load, save;
-    for (int slot = 1; slot <= 9; ++slot)
-    {{
-        const bool exists = proc.hasUserPreset (slot);
-        load.addItem (200 + slot, "User " + String (slot) + (exists ? "" : "  (empty)"), exists, proc.currentPreset.load() == 100 + slot);
-        save.addItem (300 + slot, "User " + String (slot) + (exists ? "  (overwrite)" : ""));
-    }}
-    menu.addSubMenu ("Load user preset", load);
-    menu.addSubMenu ("Save user preset", save);
+    menu.addSubMenu ("Factory Presets", factory);
+    userPresets.add (menu, proc.currentPreset.load());
     menu.addSeparator();
     PopupMenu settings;
     const int gNow = jlimit (0, 3, roundToInt (proc.rawAt (PickleAudioProcessor::rGate)));
@@ -691,15 +670,15 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
     for (int i : { 0, 1, 2, 4, 5, 3, (int) PickleAudioProcessor::lVoice, (int) PickleAudioProcessor::lOctave, (int) PickleAudioProcessor::lFoot })   // ordre de la facade
         NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (PickleAudioProcessor::learnDef (i).name) + " (" + ccText (i) + ")", (i == PickleAudioProcessor::lFoot) ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
     midi.addSeparator();
-    midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
-    midi.addItem (1201, "Clear all MIDI assignments");
+    midi.addItem (1200, "Cancel MIDI Learn", lt >= 0);
+    midi.addItem (1201, "Clear All MIDI Assignments");
     menu.addSubMenu ("MIDI", midi);
     menu.addSeparator();
 
     const char* names[numSizes] = { "60 %", "75 %", "100 %" };
     const int heights[numSizes] = { sizeHeight (0), sizeHeight (1), sizeHeight (2) };
-    menu.addSubMenu ("Plugin size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, names, heights, getHeight()));
-    menu.addSubMenu ("Glow intensity", NineHandsWindow::glowMenu (glowPc));
+    menu.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (JucePlugin_Name, numSizes, names, heights, getHeight()));
+    menu.addSubMenu ("Glow Intensity", NineHandsWindow::glowMenu (glowPc));
     return menu;
 }
 
@@ -709,7 +688,7 @@ void PickleAudioProcessorEditor::showContextMenu (int learnIdx)
     menu.showMenuAsync (PopupMenu::Options().withMousePosition(),       // menu clic droit : toujours la ou l'on clique
         [safe = Component::SafePointer<PickleAudioProcessorEditor> (this)] (int r)
         {
-            if (safe == nullptr || r == 0) return;
+            if (safe == nullptr || r == 0 || safe->userPresets.handle (r)) return;
             auto& ed = *safe;
             auto& pr = ed.proc;
             int inst = pr.uiSizeIdx.load();
@@ -718,19 +697,13 @@ void PickleAudioProcessorEditor::showContextMenu (int learnIdx)
             if (const int pc = NineHandsWindow::handleGlow (r, JucePlugin_Name))
             {
                 ed.setGlowPercent (pc);
-                ed.learnLine = "Glow  " + String (pc) + " %";        // ligne d'etat, brievement
-                ed.learnLineUntil = Time::getMillisecondCounterHiRes() + 1500.0;
-                ed.statusUntil = jmax (ed.statusUntil, ed.learnLineUntil);
+                ed.say ("Glow  " + String (pc) + " %");
                 return;
             }
-            if (false) {}
-            else if (r == NineHandsWindow::idLatch)     pr.setParamValue ("midiFsMode", 0.0f);
+            if      (r == NineHandsWindow::idLatch)     pr.setParamValue ("midiFsMode", 0.0f);
             else if (r == NineHandsWindow::idMomentary) pr.setParamValue ("midiFsMode", 1.0f);
             else if (r >= 50 && r <= 53) pr.setParamValue ("gate", (float) (r - 50));
             else if (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
-            else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
-            else if (r > 300 && r < 400)  pr.saveUserPreset (r - 300);
-            else if (r >= 1000) { ed.handleMidiMenu (r); return; }
-            ed.showStatus();
+            else if (r >= 1000) ed.handleMidiMenu (r);
         });
 }

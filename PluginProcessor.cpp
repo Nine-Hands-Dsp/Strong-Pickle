@@ -1,5 +1,4 @@
 #include "PluginProcessor.h"
-#include "NineHandsFolder.h"
 #include "PluginEditor.h"
 
 using namespace juce;
@@ -321,14 +320,10 @@ void PickleAudioProcessor::applyFactoryPreset (int index)
     setParamValue ("octave", (float) p.octave);
     setParamValue ("voice", 0.0f); setParamValue ("clip", 10.0f);
     currentPreset = jlimit (0, getNumFactoryPresets() - 1, index);
+    presets.noteFactory (currentPreset.load());
     ++presetCounter;
 }
 
-File PickleAudioProcessor::getUserPresetFile()
-{
-    return File::getSpecialLocation (File::userApplicationDataDirectory)
-             .getChildFile (nhd::folderName()).getChildFile ("Strong Pickle").getChildFile ("UserPresets.xml");
-}
 
 static const char* presetIds[] = { "loudness", "sustain", "filter", "crunch", "scoop", "octave", "voice", "clip" };
 
@@ -346,69 +341,36 @@ static float convertCrunchV3 (float v) { return jlimit (0.0f, 10.0f, 10.0f - v);
 // v2.2 : VOICE = inverseur 1 / 2 (index 0 / 1) ; en v2.0 et v2.1, reglage 0..10 -> position la plus proche
 static float convertVoiceV4 (float v) { return v >= 5.0f ? 1.0f : 0.0f; }
 
-bool PickleAudioProcessor::saveUserPreset (int slot)
+void PickleAudioProcessor::writePreset (juce::XmlElement& x) const
 {
-    if (slot < 1 || slot > 9) return false;
-    auto file = getUserPresetFile();
-    file.getParentDirectory().createDirectory();
-    std::unique_ptr<XmlElement> root;
-    if (file.existsAsFile()) root = XmlDocument::parse (file);
-    if (root == nullptr || ! root->hasTagName ("UserPresets")) root = std::make_unique<XmlElement> ("UserPresets");
-    for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
-        if (e->getIntAttribute ("slot") == slot) { root->removeChildElement (e, true); break; }
-    auto* e = root->createNewChildElement ("Preset");
-    e->setAttribute ("slot", slot);
-    e->setAttribute ("v", 4);                                  // v1.6 : crunch / scoop en potards 0..10 ; v2.0 : sens de crunch ; v2.2 : voice 1 / 2
-    for (auto* id : presetIds) e->setAttribute (id, (double) raw (id));
-    const bool ok = root->writeTo (file);
-    if (ok) { currentPreset = 100 + slot; ++presetCounter; }
-    return ok;
+    x.setAttribute ("v", 4);                                  // v1.6 : crunch / scoop en potards 0..10 ; v2.0 : sens de crunch ; v2.2 : voice 1 / 2
+    for (auto* id : presetIds) x.setAttribute (id, (double) raw (id));
 }
 
-bool PickleAudioProcessor::loadUserPreset (int slot)
+void PickleAudioProcessor::readPreset (const juce::XmlElement& x)
 {
-    const auto file = getUserPresetFile();
-    if (! file.existsAsFile()) return false;
-    auto root = XmlDocument::parse (file);
-    if (root == nullptr) return false;
-    for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
-        if (e->getIntAttribute ("slot") == slot)
+    const int version = x.getIntAttribute ("v", 1);           // < 2 : presets d'avant la v1.6, inverseurs 0 / 1
+    for (auto* id : presetIds)
+        if (x.hasAttribute (id))
         {
-            const bool oldSwitches = e->getIntAttribute ("v", 1) < 2;   // presets d'avant la v1.6 : inverseurs 0 / 1
-            for (auto* id : presetIds)
-                if (e->hasAttribute (id))
-                {
-                    float v = (float) e->getDoubleAttribute (id);
-                    if (oldSwitches) v = convertOldSwitch (id, v);
-                    if (e->getIntAttribute ("v", 1) < 3 && std::strcmp (id, "crunch") == 0) v = convertCrunchV3 (v);
-                    if (e->getIntAttribute ("v", 1) < 4 && std::strcmp (id, "voice") == 0)  v = convertVoiceV4 (v);
-                    setParamValue (id, v);
-                }
-                else if (std::strcmp (id, "octave") == 0) setParamValue (id, 0.0f);   // presets d'avant la v1.3 : sans octave
-                else if (std::strcmp (id, "voice") == 0) setParamValue (id, 0.0f);    // presets d'avant la v2.0
-                else if (std::strcmp (id, "clip") == 0)  setParamValue (id, 10.0f);
-            currentPreset = 100 + slot; ++presetCounter;
-            return true;
+            float v = (float) x.getDoubleAttribute (id);
+            if (version < 2) v = convertOldSwitch (id, v);
+            if (version < 3 && std::strcmp (id, "crunch") == 0) v = convertCrunchV3 (v);
+            if (version < 4 && std::strcmp (id, "voice") == 0)  v = convertVoiceV4 (v);
+            setParamValue (id, v);
         }
-    return false;
+        else if (std::strcmp (id, "octave") == 0) setParamValue (id, 0.0f);   // presets d'avant la v1.3 : sans octave
+        else if (std::strcmp (id, "voice") == 0) setParamValue (id, 0.0f);    // presets d'avant la v2.0
+        else if (std::strcmp (id, "clip") == 0)  setParamValue (id, 10.0f);
 }
 
-bool PickleAudioProcessor::hasUserPreset (int slot) const
-{
-    const auto file = getUserPresetFile();
-    if (! file.existsAsFile()) return false;
-    if (auto root = XmlDocument::parse (file))
-        for (auto* e = root->getFirstChildElement(); e != nullptr; e = e->getNextElement())
-            if (e->getIntAttribute ("slot") == slot) return true;
-    return false;
-}
 
 //==============================================================================
 void PickleAudioProcessor::getStateInformation (MemoryBlock& dest)
 {
     auto state = apvts.copyState();
     state.setProperty ("currentPreset", currentPreset.load(), nullptr);
-    state.setProperty ("uiSize", uiSizeIdx.load(), nullptr);
+    presets.store (state);
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
     state.setProperty ("midiMapVersion", 2, nullptr);
@@ -422,8 +384,7 @@ void PickleAudioProcessor::setStateInformation (const void* data, int size)
         if (xml->hasTagName (apvts.state.getType()))
         {
             auto state = ValueTree::fromXml (*xml);
-            currentPreset = (int) state.getProperty ("currentPreset", 0);
-            uiSizeIdx = jlimit (-1, 2, (int) state.getProperty ("uiSize", -1));
+            currentPreset = presets.restore (state, (int) state.getProperty ("currentPreset", 0));
             // projets d'avant la v1.3.1 : si la table enregistree est exactement l'ancienne table d'usine (CC 20-26,
             // cc_octave absent avant la v1.3.0), elle n'a jamais ete modifiee -> videe ; sinon gardee telle quelle
             const bool midiV2 = (int) state.getProperty ("midiMapVersion", 1) >= 2;

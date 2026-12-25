@@ -5,6 +5,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "PickleDSP.h"
+#include "NineHandsPresets.h"
 
 //==============================================================================
 // STRONG PICKLE (NINE HANDS | DSP) - fuzz.
@@ -50,10 +51,8 @@ public:
     void changeProgramName (int, const juce::String&) override {}
     void applyFactoryPreset (int index);
 
-    bool saveUserPreset (int slot);
-    bool loadUserPreset (int slot);
-    bool hasUserPreset (int slot) const;
-    static juce::File getUserPresetFile();
+    void writePreset (juce::XmlElement&) const;        // presets du dossier choisi (NineHandsPresets.h)
+    void readPreset (const juce::XmlElement&);
 
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
@@ -80,9 +79,11 @@ public:
     static juce::StringArray voiceNames()  { return { "1", "2" }; }                 // v2.2 : inverseur VOICE : haut / bas
 
     // ---- informations pour la fenetre ----
-    std::atomic<int> uiSizeIdx { -1 };   // taille de fenetre choisie au menu pour ce projet (-1 = taille par defaut)
-    std::atomic<int> currentPreset { 0 };      // >= 0 usine, 100 + n utilisateur, -1 = modifie
+    std::atomic<int> uiSizeIdx { -1 };   // taille de fenetre choisie au menu de cette instance (-1 = taille par defaut)
+    std::atomic<int> currentPreset { 0 };      // 0.. usine, puis userIndex / editedIndex de NineHandsPresets.h
     std::atomic<int> presetCounter { 0 };
+    NineHandsPresets::Library presets { JucePlugin_Name, [this] (juce::XmlElement& x) { writePreset (x); }, [this] (const juce::XmlElement& x) { readPreset (x); },
+                                        [this] { currentPreset = NineHandsPresets::userIndex; ++presetCounter; }, [] (NineHandsPresets::Library& l) { l.importSlots (l.appData().getChildFile ("Strong Pickle").getChildFile ("UserPresets.xml")); } };
     std::atomic<int> lastMidiCC { -1 }, lastMidiValue { 0 }, lastMidiProgram { -1 }, midiCounter { 0 };
 
     enum MidiMap { ccLoudness = 20, ccSustain = 21, ccFilter = 22, ccCrunch = 23, ccScoop = 24, ccBypassFs = 25, ccOctave = 26 };
