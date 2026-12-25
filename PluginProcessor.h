@@ -7,7 +7,7 @@
 #include "PickleDSP.h"
 
 //==============================================================================
-// STRONG PICKLE (NINE HANDS | DSP) - reproduction.
+// STRONG PICKLE (NINE HANDS | DSP) - fuzz.
 // Voir PickleDSP.h.
 //==============================================================================
 
@@ -15,7 +15,7 @@ struct PicklePreset
 {
     const char* name;
     float loudness, sustain, filter;   // 0..10 comme sur la pedale
-    float crunch, scoop;               // petits potards 0..10 (v2.0 : crunch vers la droite = plus compresse, comme sur la MkII)
+    float crunch, scoop;               // petits potards 0..10 (v2.0 : crunch vers la droite = plus compresse)
     int   octave = 0;                  // 0 = off, 1 = Fat, 2 = Bright (v1.4, inverseur 3 positions)
 };
 
@@ -63,7 +63,8 @@ public:
     void setParamValue (const juce::String& id, float plain);
 
     // anti-gel : pointeurs des parametres mis en cache au demarrage (aucune recherche par chaine dans processBlock)
-    enum RawIndex { rLoudness, rSustain, rFilter, rCrunch, rScoop, rActive, rMidiFsMode, rGate, rOctave, rVoice, rClip, numRaw };
+    // les numRamped premiers = potards, dans l'ordre de rampedId() (lus par index dans processBlock)
+    enum RawIndex { rLoudness, rSustain, rFilter, rCrunch, rScoop, rClip, rActive, rMidiFsMode, rGate, rOctave, rVoice, numRaw };
     float rawAt (int i) const { return rawPtr[i]->load (std::memory_order_relaxed); }
     float raw (const char* id) const
     {
@@ -71,11 +72,12 @@ public:
             if (std::strcmp (id, rawIds[i]) == 0) return rawAt (i);
         return apvts.getRawParameterValue (id)->load();
     }
-    static constexpr const char* rawIds[numRaw] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "midiFsMode", "gate", "octave", "voice", "clip" };
+    static constexpr const char* rawIds[numRaw] = { "loudness", "sustain", "filter", "crunch", "scoop", "clip", "active", "midiFsMode", "gate", "octave", "voice" };
     std::atomic<float>* rawPtr[numRaw] {};
 
     static juce::StringArray gateNames() { return { "Off", "Light", "Medium", "Strong" }; }
     static juce::StringArray octaveNames() { return { "Off", "Fat", "Bright" }; }   // inverseur OCTAVE : milieu / haut / bas
+    static juce::StringArray voiceNames()  { return { "1", "2" }; }                 // v2.2 : inverseur VOICE : haut / bas
 
     // ---- informations pour la fenetre ----
     std::atomic<int> uiSizeIdx { -1 };   // taille de fenetre choisie au menu pour ce projet (-1 = taille par defaut)
@@ -85,15 +87,16 @@ public:
 
     enum MidiMap { ccLoudness = 20, ccSustain = 21, ccFilter = 22, ccCrunch = 23, ccScoop = 24, ccBypassFs = 25, ccOctave = 26 };
     static constexpr int numKnobs = 3;              // grands potards (LOUDNESS, SUSTAIN, FILTER)
-    static constexpr int numSmallKnobs = 2;         // v1.6 : petits potards CRUNCH, SCOOP
+    static constexpr int numSmallKnobs = 3;         // petits potards CRUNCH, SCOOP (v1.6), CLIP (v2.2)
     static constexpr int numRamped = numKnobs + numSmallKnobs;   // commandes continues (MIDI, pedale d'expression)
     static const char* knobId (int i);
-    static const char* rampedId (int i);            // 0-4 : loudness, sustain, filter, crunch, scoop (potards de l'editeur)
+    static const char* rampedId (int i);            // 0-5 : loudness, sustain, filter, crunch, scoop, clip (potards de l'editeur)
 
     // MIDI Learn : toutes les commandes de la facade (meme ordre que la file anti-gel queuedId)
     enum LearnType { learnContinuous, learnToggle, learnFootswitch };
     struct LearnDef { const char* id; const char* name; int defaultCC; int type; };   // defaultCC : ancienne table d'usine, sert seulement a reconnaitre les anciens projets jamais modifies (rien n'est assigne d'office)
-    static constexpr int numLearn = 7;              // 0-2 potards, 3 crunch, 4 scoop (potards depuis la v1.6), 5 footswitch, 6 octave
+    static constexpr int numLearn = 9;              // potards, puis footswitch et inverseurs ; l'etat les enregistre par nom (cc_<id>)
+    enum LearnIndex { lFoot = numRamped, lOctave, lVoice };
     static const LearnDef& learnDef (int i);
     std::atomic<int> ccMap[numLearn];
     std::atomic<int> learnTarget { -1 };

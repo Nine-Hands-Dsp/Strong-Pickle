@@ -7,7 +7,7 @@ using namespace juce;
 
 namespace
 {
-    // repere 617,5 x 900 (fond 1235 x 1800 / 2), positions du design v017 dans Layout.h.
+    // repere 617,5 x 900 (fond 1235 x 1800 / 2), positions du design v018 dans Layout.h.
     // Barre de presets et ligne d'etat AU MEME ENDROIT : dans la decoupe noire de l'ecran (cuite dans le fond).
     const Rectangle<float> barRect = layout::screenVisibleRect;
     const Rectangle<float> statusRect = barRect;
@@ -17,7 +17,7 @@ namespace
     const Colour screenInk (0xff9dff6e);     // texte de l'ecran : vert PICKLE lumineux sur la decoupe noire
     const Colour menuAccent (0xff8ee06a);   // pastille des en-tetes de menu (vert PICKLE)
 
-    const char* const valueIds[] = { "loudness", "sustain", "filter", "crunch", "scoop", "active", "gate", "octave", "voice", "clip" };
+    const char* const valueIds[] = { "loudness", "sustain", "filter", "crunch", "scoop", "clip", "active", "gate", "octave", "voice" };   // potards d'abord (index = commande)
     constexpr int numValueIds = 10;
 }
 
@@ -46,14 +46,14 @@ LeverSwitch::LeverSwitch (RangedAudioParameter& p, bool threePos)
 
 int LeverSwitch::frameOf (float v) const
 {
-    if (! three) return v > 0.5f ? 2 : 0;
+    if (! three) return v > 0.5f ? 0 : 2;                   // VOICE : 1 = haut, 2 = bas
     const int i = roundToInt (v);
     return i == 1 ? 2 : (i == 2 ? 0 : 1);                   // Fat = haut, Bright = bas, Off = milieu
 }
 
 float LeverSwitch::valueOf (int f) const
 {
-    if (! three) return f >= 1 ? 1.0f : 0.0f;
+    if (! three) return f == 0 ? 1.0f : 0.0f;
     return f == 2 ? 1.0f : (f == 0 ? 2.0f : 0.0f);
 }
 
@@ -64,11 +64,27 @@ void LeverSwitch::tick (double now)
 
 void LeverSwitch::paint (Graphics& g)
 {
-    const auto& img = images[jlimit (0, 2, shownFrame)];
+    const int i = jlimit (0, 2, shownFrame);
+    const auto& img = fitted[i].isValid() ? fitted[i] : images[i];
     if (! img.isValid()) return;
     g.setImageResamplingQuality (Graphics::highResamplingQuality);
+    g.setOpacity (1.0f);
     // meme rectangle de destination pour les trois images (fenetre 74 x 148 px du fond) : aucun decalage
-    g.drawImage (img, getLocalBounds().toFloat());
+    g.drawImage (img, drawRect);
+}
+
+void LeverSwitch::setWindow (Rectangle<float> r)
+{
+    const auto b = r.getSmallestIntegerContainer();
+    drawRect = r - b.getPosition().toFloat();
+    setBounds (b);
+}
+
+void LeverSwitch::rebuild (float sc)
+{
+    for (int i = 0; i < 3; ++i)
+        fitted[i] = nh::fitImage (images[i], roundToInt (drawRect.getWidth() * sc), roundToInt (drawRect.getHeight() * sc));
+    repaint();
 }
 
 bool LeverSwitch::hitTest (int x, int y)
@@ -148,6 +164,7 @@ void FootSwitchArea::mouseUp (const MouseEvent& e)
 PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     : AudioProcessorEditor (&p), proc (p),
       octaveSwitch (*p.apvts.getParameter ("octave"), true),
+      voiceSwitch  (*p.apvts.getParameter ("voice"), false),
       footswitch   (*p.apvts.getParameter ("active"))
 {
     background = ImageCache::getFromMemory (BinaryData::background_png, BinaryData::background_pngSize);
@@ -157,6 +174,9 @@ PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     octaveSwitch.images[0] = ImageCache::getFromMemory (BinaryData::octave_switch_bottom_png, BinaryData::octave_switch_bottom_pngSize);
     octaveSwitch.images[1] = ImageCache::getFromMemory (BinaryData::octave_switch_mid_png, BinaryData::octave_switch_mid_pngSize);
     octaveSwitch.images[2] = ImageCache::getFromMemory (BinaryData::octave_switch_top_png, BinaryData::octave_switch_top_pngSize);
+    voiceSwitch.images[0] = ImageCache::getFromMemory (BinaryData::voice_switch_bottom_png, BinaryData::voice_switch_bottom_pngSize);
+    voiceSwitch.images[1] = octaveSwitch.images[1];          // passage ~55 ms : meme piece, bouton au milieu
+    voiceSwitch.images[2] = ImageCache::getFromMemory (BinaryData::voice_switch_top_png, BinaryData::voice_switch_top_pngSize);
     labelFace   = Typeface::createSystemTypefaceFor (BinaryData::PoppinsMedium_ttf, BinaryData::PoppinsMedium_ttfSize);
     boldFace    = Typeface::createSystemTypefaceFor (BinaryData::PoppinsBold_ttf, BinaryData::PoppinsBold_ttfSize);
     lightFace   = Typeface::createSystemTypefaceFor (BinaryData::PoppinsLight_ttf, BinaryData::PoppinsLight_ttfSize);
@@ -164,8 +184,8 @@ PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
     menuLnf.f = { regularFace, labelFace, boldFace };
     glowPc = NineHandsGlow::percent (JucePlugin_Name);
 
-    // 5 potards nh::Knob (skill potards-nine-hands-dsp) : calques Knobsmith du design v017, course -135 / +135 deg.
-    // Index des commandes = learnDef du processeur (0-2 grands potards, 3 crunch, 4 scoop, 5 footswitch, 6 octave)
+    // 6 potards nh::Knob (skill potards-nine-hands-dsp) : calques Knobsmith du design, course -135 / +135 deg.
+    // Index des commandes = learnDef du processeur (potards, puis lFoot, lOctave, lVoice)
     nh::Knob::Layers sets[2];
     sets[0].crown     = ImageCache::getFromMemory (BinaryData::pickle_couronne_png,   BinaryData::pickle_couronne_pngSize);
     sets[0].cap       = ImageCache::getFromMemory (BinaryData::pickle_centre_png,     BinaryData::pickle_centre_pngSize);
@@ -186,10 +206,13 @@ PickleAudioProcessorEditor::PickleAudioProcessorEditor (PickleAudioProcessor& p)
         addAndMakeVisible (*knobs[i]);
     }
 
-    octaveSwitch.onRightClick = [this] { showContextMenu (6); };
+    octaveSwitch.onRightClick = [this] { showContextMenu (PickleAudioProcessor::lOctave); };
     octaveSwitch.onUserChange = [this] { proc.currentPreset = -1; };
     addAndMakeVisible (octaveSwitch);
-    footswitch.onRightClick = [this] { showContextMenu (5); };
+    voiceSwitch.onRightClick = [this] { showContextMenu (PickleAudioProcessor::lVoice); };
+    voiceSwitch.onUserChange = [this] { proc.currentPreset = -1; };
+    addAndMakeVisible (voiceSwitch);
+    footswitch.onRightClick = [this] { showContextMenu (PickleAudioProcessor::lFoot); };
     footswitch.onUserChange = [this] { proc.currentPreset = -1; };
     addAndMakeVisible (footswitch);
 
@@ -242,7 +265,8 @@ Rectangle<int> PickleAudioProcessorEditor::scaled (Rectangle<float> r) const
 float PickleAudioProcessorEditor::physicalScale() const
 {
     if (forcedScale > 0.0f) return forcedScale;
-    return jlimit (1.0f, 4.0f, (float) Component::getApproximateScaleFactorForComponent (this));
+    // echelle reelle relevee dans paint() : getApproximateScaleFactorForComponent peut renvoyer 1 sous Windows a 125 / 150 %
+    return jlimit (1.0f, 4.0f, jmax (paintScale, (float) Component::getApproximateScaleFactorForComponent (this)));
 }
 
 void PickleAudioProcessorEditor::showStatus() { statusUntil = Time::getMillisecondCounterHiRes() + 2500.0; }
@@ -258,16 +282,17 @@ void PickleAudioProcessorEditor::rebuildCaches (float sc)
     if (w == cacheW && h == cacheH && std::abs (sc - cacheScale) < 0.01f && bgScaled.isValid()) return;
     cacheW = w; cacheH = h; cacheScale = sc;
     const int pw = roundToInt ((float) w * sc), ph = roundToInt ((float) h * sc);
-    bgScaled = (pw >= background.getWidth()) ? background : background.rescaled (pw, ph, Graphics::highResamplingQuality);
+    bgScaled = nh::fitImage (background, pw, ph);              // jamais d'agrandissement
     const float s = (float) h / baseH;
     auto fit = [s, sc] (const Image& src, Rectangle<float> r)        // jamais d'agrandissement des calques importes
     {
-        const int pw2 = roundToInt (r.getWidth() * s * sc), ph2 = roundToInt (r.getHeight() * s * sc);
-        return (! src.isValid() || pw2 >= src.getWidth()) ? src : src.rescaled (pw2, ph2, Graphics::highResamplingQuality);
+        return nh::fitImage (src, roundToInt (r.getWidth() * s * sc), roundToInt (r.getHeight() * s * sc));
     };
     ledGlowS    = fit (ledGlow, layout::glowRect);
     octGlowS    = fit (octGlow, layout::octGlowRect);
     pickleGlowS = fit (pickleGlow, layout::pickleGlowRect);
+    octaveSwitch.rebuild (sc);
+    voiceSwitch.rebuild (sc);
     repaint();
 }
 
@@ -277,13 +302,16 @@ void PickleAudioProcessorEditor::resized()
     for (int i = 0; i < PickleAudioProcessor::numRamped; ++i)
     {
         const auto c = layout::knobPos[i]; const float d = layout::knobDraw[i] * 0.5f;   // carre de dessin (800 px -> 792 visibles)
-        knobs[i]->setBounds (scaled ({ c.x - d, c.y - d, d * 2.0f, d * 2.0f }));
+        const Rectangle<float> r (c.x - d, c.y - d, d * 2.0f, d * 2.0f);
+        const auto b = scaled (r);
+        knobs[i]->setBounds (b);
+        knobs[i]->setDrawRect (r.transformedBy (AffineTransform::scale ((float) getHeight() / baseH)) - b.getPosition().toFloat());
     }
     {
-        // fenetre de l'inverseur en pixels entiers : les trois images y sont dessinees a l'identique
-        const float s = (float) getHeight() / baseH;
-        const auto w = layout::octSwitchWin;
-        octaveSwitch.setBounds (roundToInt (w.getX() * s), roundToInt (w.getY() * s), roundToInt (w.getWidth() * s), roundToInt (w.getHeight() * s));
+        // les images d'un inverseur sont toujours dessinees dans le meme rectangle : aucun saut a la bascule
+        const auto s = AffineTransform::scale ((float) getHeight() / baseH);
+        octaveSwitch.setWindow (layout::octSwitchWin.transformedBy (s));
+        voiceSwitch .setWindow (layout::voiceSwitchWin.transformedBy (s));
     }
     footswitch.setBounds (scaled (layout::fsRect));
     resizeSettle = 4;
@@ -322,15 +350,13 @@ String PickleAudioProcessorEditor::buildStatusLine() const
     if (i < 0) return {};
     const String id = valueIds[i];
     const float v = proc.raw (valueIds[i]);
-    if (i < 5)            return id + "  " + String (roundToInt (v * 10.0f)) + " %";   // potards (CRUNCH / SCOOP depuis la v1.6)
-    if (id == "octave")
-    {
-        const int o = roundToInt (v);
-        return o == 1 ? "octave up fat" : (o == 2 ? "octave up bright" : "octave off");
-    }
-    if (id == "voice" || id == "clip") return id + "  " + String (roundToInt (v * 10.0f)) + " %";
-    if (id == "gate")     return "noise gate " + PickleAudioProcessor::gateNames()[jlimit (0, 3, roundToInt (v))].toLowerCase();
-    return v > 0.5f ? "effect on" : "bypass";
+    // noms affiches : majuscule a chaque mot (regle du 25 dec. 2026)
+    if (i < PickleAudioProcessor::numRamped)
+        return String (PickleAudioProcessor::learnDef (i).name) + "  " + String (roundToInt (v * 10.0f)) + " %";
+    if (id == "octave") return "Octave  " + PickleAudioProcessor::octaveNames()[jlimit (0, 2, roundToInt (v))];
+    if (id == "voice")  return "Voice  "  + PickleAudioProcessor::voiceNames()[v > 0.5f ? 1 : 0];
+    if (id == "gate")   return "Noise Gate  " + PickleAudioProcessor::gateNames()[jlimit (0, 3, roundToInt (v))];
+    return v > 0.5f ? "Effect On" : "Bypass";
 }
 
 String PickleAudioProcessorEditor::buildPresetLine() const
@@ -341,7 +367,7 @@ String PickleAudioProcessorEditor::buildPresetLine() const
         s << "P" << (cp + 1) << "  " << PickleAudioProcessor::getFactoryPreset (cp).name;
     else if (cp > 100) s << "User " << (cp - 100);
     else               s << "Edited";
-    if (proc.rawAt (PickleAudioProcessor::rActive) < 0.5f) s << "  (bypass)";
+    if (proc.rawAt (PickleAudioProcessor::rActive) < 0.5f) s << "  (Bypass)";
     return s;
 }
 
@@ -373,6 +399,7 @@ void PickleAudioProcessorEditor::timerCallback()
     }
 
     octaveSwitch.tick (now);
+    voiceSwitch.tick (now);
 
     int changed = -1, numChanged = 0;
     for (int i = 0; i < numValueIds; ++i)
@@ -396,7 +423,7 @@ void PickleAudioProcessorEditor::timerCallback()
     }
     else if (lt >= 0)
     {
-        learnLine = "MIDI LEARN: move a control for " + String (PickleAudioProcessor::learnDef (lt).name);
+        learnLine = "MIDI Learn: move a control for " + String (PickleAudioProcessor::learnDef (lt).name);
         learnLineUntil = now + 200.0;
         statusUntil = jmax (statusUntil, now + 200.0);
     }
@@ -445,7 +472,7 @@ void PickleAudioProcessorEditor::timerCallback()
 }
 
 //==============================================================================
-// Lumieres (design v017) : surcalques « lentille allumee + halo » des LED et PICKLE vert, en fondu.
+// Lumieres : surcalques « lentille allumee + halo » des LED et PICKLE vert, en fondu.
 // Glow intensity (clic droit) dose le halo ; la lentille allumee reste pleine.
 //==============================================================================
 void PickleAudioProcessorEditor::drawGlows (Graphics& g)
@@ -506,6 +533,7 @@ void PickleAudioProcessorEditor::paint (Graphics& g)
 {
     lastPaintMs = Time::getMillisecondCounterHiRes();
     repaintAskedMs = 0.0;
+    paintScale = g.getInternalContext().getPhysicalPixelScaleFactor();      // simple lecture : le timer reconstruit les caches si elle change
     g.fillAll (Colour (0xff111112));          // autour des jacks : le fond de l'image est transparent
     const Image& bg = bgScaled.isValid() ? bgScaled : background;
     g.setImageResamplingQuality (&bg == &background ? Graphics::highResamplingQuality : Graphics::lowResamplingQuality);
@@ -626,7 +654,7 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
         // menu d'une commande (tronc commun) : en-tete, MIDI Learn, Clear MIDI, Cancel MIDI learn
         const int i = learnIdx;
         const String name = PickleAudioProcessor::learnDef (i).name;
-        const int ico = learnIdx < 5 ? icoKnob : (learnIdx == 5 ? icoPedal : icoSwitch);   // v1.6 : CRUNCH et SCOOP sont des potards
+        const int ico = learnIdx < PickleAudioProcessor::numRamped ? icoKnob : (learnIdx == PickleAudioProcessor::lFoot ? icoPedal : icoSwitch);
         addHeader (menu, menuLnf.f, ico, menuAccent, name, "MIDI: " + ccText (learnIdx));
         menu.addItem (1000 + learnIdx, "MIDI Learn: " + name, true, lt == learnIdx);
         menu.addItem (1100 + learnIdx, "Clear MIDI: " + name, proc.ccMap[learnIdx].load() >= 0);
@@ -653,27 +681,15 @@ PopupMenu PickleAudioProcessorEditor::buildContextMenu (int learnIdx)
     PopupMenu settings;
     const int gNow = jlimit (0, 3, roundToInt (proc.rawAt (PickleAudioProcessor::rGate)));
     const char* gateNames[4] = { "Off", "Light (default)", "Medium", "Strong" };
-    settings.addSectionHeader ("Noise gate");
+    settings.addSectionHeader ("Noise Gate");
     for (int i = 0; i < 4; ++i) NineHandsMenu::addItem (settings, 50 + i, gateNames[i], i == 0 ? NineHandsMenu::icoDot : NineHandsMenu::icoGate, true, gNow == i);
-    // reglages internes (sur la vraie pedale : deux petits potards sous le capot)
-    auto trimMenu = [&] (const char* title, int firstId, int rawIdx, int defStep)
-    {
-        settings.addSeparator();
-        settings.addSectionHeader (title);
-        const int now = roundToInt (proc.rawAt (rawIdx) / 2.5f);
-        const bool exact = std::abs (proc.rawAt (rawIdx) - (float) now * 2.5f) < 0.05f;
-        for (int i = 0; i < 5; ++i)
-            NineHandsMenu::addItem (settings, firstId + i, String (i * 25) + " %" + (i == defStep ? " (default)" : ""), NineHandsMenu::icoKnob, true, exact && now == i);
-    };
-    trimMenu ("Voice (internal)", 60, PickleAudioProcessor::rVoice, 0);
-    trimMenu ("Clip (internal)",  70, PickleAudioProcessor::rClip, 4);
     menu.addSubMenu ("Settings", settings);
     menu.addSeparator();
 
     PopupMenu midi;
     midi.addSectionHeader ("MIDI Learn");
-    for (int i : { 0, 1, 2, 3, 4, 6, 5 })
-        NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (PickleAudioProcessor::learnDef (i).name) + " (" + ccText (i) + ")", (i == 5) ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
+    for (int i : { 0, 1, 2, 4, 5, 3, (int) PickleAudioProcessor::lVoice, (int) PickleAudioProcessor::lOctave, (int) PickleAudioProcessor::lFoot })   // ordre de la facade
+        NineHandsMenu::addItem (midi, 1000 + i, "Learn: " + String (PickleAudioProcessor::learnDef (i).name) + " (" + ccText (i) + ")", (i == PickleAudioProcessor::lFoot) ? NineHandsMenu::icoSwitch : NineHandsMenu::icoMidi, true, lt == i);
     midi.addSeparator();
     midi.addItem (1200, "Cancel MIDI learn", lt >= 0);
     midi.addItem (1201, "Clear all MIDI assignments");
@@ -711,8 +727,6 @@ void PickleAudioProcessorEditor::showContextMenu (int learnIdx)
             else if (r == NineHandsWindow::idLatch)     pr.setParamValue ("midiFsMode", 0.0f);
             else if (r == NineHandsWindow::idMomentary) pr.setParamValue ("midiFsMode", 1.0f);
             else if (r >= 50 && r <= 53) pr.setParamValue ("gate", (float) (r - 50));
-            else if (r >= 60 && r <= 64) pr.setParamValue ("voice", (float) (r - 60) * 2.5f);
-            else if (r >= 70 && r <= 74) pr.setParamValue ("clip",  (float) (r - 70) * 2.5f);
             else if (r >= 100 && r < 200) pr.applyFactoryPreset (r - 100);
             else if (r > 200 && r < 300)  pr.loadUserPreset (r - 200);
             else if (r > 300 && r < 400)  pr.saveUserPreset (r - 300);

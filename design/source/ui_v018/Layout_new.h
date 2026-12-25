@@ -1,4 +1,4 @@
-// Strong Pickle - nouveau design (Pickle_Case_render v017) - constantes de reference pour l'integration
+// Strong Pickle - nouveau design (Pickle_Case_render v018, mockup Pickle_Mockup_Design_v004) - constantes de reference pour l'integration
 // Repere identique a Layout.h : 617.5 x 900.0 points = fond 1235 x 1800 px / 2.  (pt = px / 2)
 // ATTENTION : fichier de REFERENCE genere a partir du mockup, pas du script tools/make_art.py.
 // Texte, logo et jacks sont CUITS dans background.png : texts[], ticks[], pickleText, logoPos sont a desactiver (voir README).
@@ -8,18 +8,22 @@ namespace layout
 {
 constexpr float frameW = 617.50f, frameH = 900.00f;
 
-// 5 POTARDS, meme course (-135 a +135 deg) pour tous. Ordre : loudness, sustain, filter, scoop, crunch (SCOOP a gauche, CRUNCH a droite : inversion voulue)
+// 6 POTARDS, meme course (-135 a +135 deg) pour tous. Ordre : loudness, sustain, filter, scoop, crunch, clip
+// (SCOOP a gauche, CRUNCH a droite : inversion voulue ; CLIP = nouveau potard sous FILTER)
 // knobPos = centre du potard (= pivot) ; knobR = rayon visible du chapeau ; knobDraw = COTE du carre dans lequel dessiner l'image 800 x 800
 // (792 px visibles sur 800 : on dessine donc a knobR*2*800/792, PAS a 2*knobR) ; knobSet : 0 = Pickle (avec couronne blanche), 1 = Pickle Scoop (sans couronne blanche)
-const juce::Point<float> knobPos[5] = { { 163.125f, 138.000f }, { 454.375f, 138.000f }, { 308.750f, 283.000f }, { 163.125f, 327.000f }, { 454.375f, 327.000f } };
-const float knobR[5]    = { 65.00f, 65.00f, 47.50f, 32.50f, 32.50f };
-const float knobDraw[5] = { 131.313f, 131.313f, 95.960f, 65.656f, 65.656f };
-const int   knobSet[5]  = { 0, 0, 0, 1, 1 };
+const juce::Point<float> knobPos[6] = { { 163.125f, 138.000f }, { 454.375f, 138.000f }, { 308.750f, 218.565f }, { 163.125f, 327.000f }, { 454.375f, 327.000f }, { 308.750f, 361.815f } };
+const float knobR[6]    = { 65.00f, 65.00f, 40.00f, 32.50f, 32.50f, 32.50f };
+const float knobDraw[6] = { 131.313f, 131.313f, 80.808f, 65.656f, 65.656f, 65.656f };
+const int   knobSet[6]  = { 0, 0, 0, 1, 1, 1 };
 constexpr float knobAngleMinDeg = -135.0f, knobAngleMaxDeg = 135.0f;     // 0 deg = 12 h, sens horaire positif
 
-// inverseur OCTAVE 3 positions : 3 images completes (haut = FAT, milieu = off, bas = BRIGHT) a poser sur la decoupe noire. Image = 33.5 x 70.5 pt a (470.125, 629.75)
+// inverseur OCTAVE (droite) 3 positions : 3 images completes (haut = FAT, milieu = off, bas = BRIGHT). Image = 33.5 x 70.5 pt a (470.125, 629.75)
 const juce::Point<float> octavePos { 486.875f, 665.000f };
 const juce::Rectangle<float> octSwitchRect { 470.125f, 629.750f, 33.500f, 70.500f };
+// inverseur VOICE (gauche) 2 positions : 2 images completes (haut = 1 = defaut, bas = 2). Image = 33.5 x 70.5 pt a (113.875, 629.75)
+const juce::Point<float> voicePos { 130.625f, 665.000f };
+const juce::Rectangle<float> voiceSwitchRect { 113.875f, 629.750f, 33.500f, 70.500f };
 
 // LEDs : lentille 53 px (26.5 pt) dont 50 px visibles (anneau de decoupe noir par-dessus)
 const juce::Point<float> ledPos { 308.750f, 665.000f }, octLedPos { 422.500f, 665.000f }; const float ledS = 26.50f, ledVisibleR = 12.50f;

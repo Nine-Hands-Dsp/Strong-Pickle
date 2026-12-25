@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(StrongPickle VERSION 2.1.0)
+project(StrongPickle VERSION 2.2.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,6 +36,7 @@ juce_add_binary_data(StrongPickleAssets SOURCES
   ui/scoop_couronne.png ui/scoop_centre.png ui/scoop_reflet.png ui/scoop_indicateur.png
   ui/led_bypass_on_glow.png ui/led_octave_on_glow.png ui/pickle_glow_green.png
   ui/octave_switch_top.png ui/octave_switch_mid.png ui/octave_switch_bottom.png
+  ui/voice_switch_top.png ui/voice_switch_bottom.png
   Poppins-Medium.ttf Poppins-Bold.ttf Poppins-Light.ttf Poppins-Regular.ttf)
 set_target_properties(StrongPickleAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 

@@ -1,29 +1,29 @@
 # StrongPickle – historique des modifications
 
+## 2.2.0 (25 déc. 2026)
+- Nouvelle façade : FILTER plus petit et remonté, nouveau petit potard CLIP au centre, nouvel inverseur VOICE à gauche.
+- CLIP : dureté de l'écrêtage, à fond par défaut ; il était dans clic droit > Settings.
+- VOICE : inverseur à 2 positions, 1 (en haut, par défaut) = voix pleine, 2 (en bas) = grave allégé, médiums et aigu en avant ; il était dans clic droit > Settings en pourcentage. Les projets et presets enregistrés prennent la position la plus proche.
+- Son plus juste : position 2 de VOICE, et réglages qui combinent plusieurs potards.
+- MIDI Learn aussi sur CLIP et VOICE.
+- Écran : noms des réglages avec une majuscule, par ex. « Sustain  64 % », « Voice  2 ».
+- Potards, inverseurs et lumières plus nets, surtout à 60 % et sur les écrans Windows à 125 / 150 %, et placés exactement comme sur le design.
+
 ## 2.1.0 (24 déc. 2026)
-- Moteur, 23 déc. 20h55 (Sustain à 5, son saturé) et 24 déc. 13h52 (Sustain à 0, son non saturé, 204 essais sur 204 stables) : chaque potard est maintenant juste avec et sans saturation.
-- Écart moyen sur 222 réglages mesurés, 2.0.0 puis 2.1.0 : niveau 1,6 puis 0,2 dB ; spectre 2,1 puis 0,9 dB. Sur 4 réglages au hasard jamais utilisés pour le calage : niveau 3,2 puis 0,6 dB ; spectre 6,3 puis 1,4 dB.
-- LOUDNESS : loi exacte de la pédale mesurée (2.0.0 : jusqu'à 7,5 dB trop bas entre 10 et 45 %), avec sa montée de 8 dB entre 47 et 50 %.
-- CRUNCH, CLIP, SCOOP : niveau juste quand le Sustain est bas (écarts de 4 à 6 dB en 2.0.0). FILTER : bas de course corrigé (8,5 dB).
-- SUSTAIN : 0 à 5 et 5 à 10 mesurés sur toute la course ; bandes extrêmes (sous 63 Hz, au-dessus de 6 kHz) corrigées.
-- Structure : 1er et 3e écrêtages plus francs, passe-bas 2e ordre après le dernier écrêtage, passe-bas raides de FILTER et SCOOP non cumulés (combinaisons de potards justes).
+- Son plus juste sur toute la course de chaque potard, avec et sans saturation.
+- LOUDNESS : jusqu'à 7,5 dB de plus entre 10 et 45 %, avec une montée de 8 dB entre 47 et 50 %.
+- CRUNCH, CLIP, SCOOP : niveau corrigé de 4 à 6 dB quand le Sustain est bas. FILTER : bas de course corrigé de 8,5 dB.
 - Presets d'usine : Loudness de Smooth Low Fuzz 6 → 6,5 et Amp Pusher 8 → 9,5, pour garder leur volume.
-- Aucun clic au changement brusque de SCOOP (lissage 28 ms, filtres recalculés tous les 4 échantillons pendant un mouvement).
-- Reste : sur l'enregistrement de guitare, le détail de la distorsion entre 2 et 4 kHz est un peu moins proche qu'en 2.0.0 (cohérence 0,83 à 0,94 contre 0,94 à 0,98), le spectre y restant à moins de 1 dB. Voice : une seule position mesurée (10), positions intermédiaires interpolées.
-- Notice 2.1.0.
+- Aucun clic au changement brusque de SCOOP.
 
 ## 2.0.0 (24 déc. 2026)
-- Son entièrement refait : nouveau moteur.
-- LOUDNESS, SUSTAIN, FILTER, CRUNCH et SCOOP : courbes de la pédale, mêmes positions = même son.
-- CRUNCH dans le sens de la pédale (droite = plus compressé) ; anciens projets et presets utilisateur convertis (knobsVersion 3).
-- VOICE et CLIP, réglages internes de la MkII : clic droit > Settings, par pas de 25 % (défaut 0 % et 100 %), automatisables.
-- Volume : à réglage égal, environ 7 dB plus bas qu'en 1.9.2 (niveau de la pédale mesurée).
-- Presets d'usine réglés à nouveau pour le nouveau moteur ; Classic Pickle = tous les potards à midi.
-- OCTAVE : même circuit, niveau recalé sur la fuzz sans octave.
+- Son entièrement refait : LOUDNESS, SUSTAIN, FILTER, CRUNCH et SCOOP ont de nouvelles courbes.
+- CRUNCH : vers la droite = plus compressé ; les anciens projets et presets utilisateur sont convertis.
+- VOICE et CLIP : clic droit > Settings, par pas de 25 % (défaut 0 % et 100 %), automatisables.
+- Volume : à réglage égal, environ 7 dB plus bas qu'en 1.9.2.
+- Presets d'usine réglés à nouveau ; Classic Pickle = tous les potards à midi.
+- OCTAVE : niveau recalé sur la fuzz sans octave.
 - Processeur : environ 6 % d'un cœur en stéréo (12 à 25 % avant).
-- Extrapolé, faute de mesure valide : Sustain sous 20 % et au-dessus de 75 %, Loudness sous 7 % et au-dessus de 90 %, Crunch sous 30 %, Clip sous 10 %, positions intermédiaires de Voice. Combinaisons de plusieurs potards : déduites des mesures potard par potard.
-- Outils de calage dans tools/analyse_fit.
-- Notice 2.0.0.
 
 ## 1.9.2 (20 déc. 2026)
 - Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
@@ -66,12 +66,12 @@
 - v1.1.0 : clic droit > Plugin size > Default size (new windows) : taille par défaut des nouvelles fenêtres au choix, comme dans Octopus
 - v1.2.0 : fuzz refaite au niveau des composants (`PickleCircuit.h` : 2N3904, 1N914, condensateurs et tone stack réels, résolution à chaque échantillon) : plus de pompage ni de compression artificielle, plus de gain, grave réduit avant l'écrêtage (fuzz définie) ; CRUNCH = 8,2 k en série avec les diodes ; « PICKLE » allumé exactement aligné sur les lettres éteintes
 - v1.2.1 : plus de définition, moins de bave : liaisons des étages d'écrêtage 150 / 100 nF (au lieu de 220 / 150 nF), condensateur Miller 330 pF (au lieu de 470 pF)
-- v1.2.2 : preset 12 « 7 Words » (son de l'intro de *7 Words*, Deftones)
+- v1.2.2 : preset 12 « 7 Words »
 - v1.2.3 : « PICKLE » allumé dessiné à partir d'une copie allumée du fond, mise à l'échelle exactement comme le fond : plus aucun décalage entre allumé et éteint, quelles que soient la taille de la fenêtre et l'échelle d'affichage de Windows
 - v1.2.4 : jack OUT (gauche) ramené exactement à la taille du jack IN (droite), même hauteur, toujours contre le bord du boîtier
 - v1.3.0 : inverseur OCTAVE (octave au-dessus : déphaseur + redresseur Schottky avant la fuzz, à 4x), CC 26, preset 13 « Octave Lead »
 - v1.3.1 : plus aucune assignation MIDI par défaut (CC 20-26 retirés, y compris ceux enregistrés dans les anciens projets) ; MIDI Learn sur chaque commande, « Clear all MIDI assignments »
-- v1.4.0 : motif du cornichon sur la coque (design fourni, trait crème redessiné net) ; inverseur OCTAVE à 3 positions comme l'Ultimate Octave : haut = Fat (15 nF), milieu = off, bas = Bright (1 nF)
+- v1.4.0 : motif du cornichon sur la coque (design fourni, trait crème redessiné net) ; inverseur OCTAVE à 3 positions : haut = Fat (15 nF), milieu = off, bas = Bright (1 nF)
 - v1.4.1 : motif du cornichon redessiné depuis le dessin seul (complet, réduit de 12 %, descendu ~3 mm) ; inverseur OCTAVE à la hauteur de la LED (OCTAVE à droite) avec sa LED jaune à gauche (halo sur la façade) ; FUZZ plus gros ; graduations des potards nettes ; peinture et ombres refaites autour des inverseurs ; étiquettes dégagées et plus lisibles
 - v1.4.2 : plus aucun CC MIDI assigné par défaut (tout passe par le MIDI Learn) ; anciens projets : la table MIDI n'est vidée que si elle n'avait jamais été modifiée
 - v1.5.0 : refonte du visuel au format 1235 x 1800 (pièces photo du kit : potards, inverseurs recalés sans décalage, LED, footswitch, jacks ; cornichon vectoriel ; textes, graduations et logo NINE HANDS | DSP en vectoriel, PICKLE vert vectoriel ; écran et barre de presets de 800 px) ; menus clic droit au design d'Octopus

@@ -57,24 +57,24 @@
    "set": "pickle",
    "center_px": [
     617.5,
-    566.0
+    437.13
    ],
-   "cap_radius_px": 95,
+   "cap_radius_px": 80,
    "draw_rect_px": [
-    521.54,
-    470.04,
-    191.919,
-    191.919
+    536.692,
+    356.322,
+    161.616,
+    161.616
    ],
    "draw_rect_pt": [
-    260.77,
-    235.02,
-    95.96,
-    95.96
+    268.346,
+    178.161,
+    80.808,
+    80.808
    ],
    "pivot_px": [
     617.5,
-    566.0
+    437.13
    ]
   },
   "scoop": {
@@ -124,31 +124,81 @@
     908.75,
     654.0
    ]
+  },
+  "clip": {
+   "set": "scoop",
+   "center_px": [
+    617.5,
+    723.63
+   ],
+   "cap_radius_px": 65,
+   "draw_rect_px": [
+    551.843,
+    657.973,
+    131.313,
+    131.313
+   ],
+   "draw_rect_pt": [
+    275.922,
+    328.987,
+    65.657,
+    65.657
+   ],
+   "pivot_px": [
+    617.5,
+    723.63
+   ]
   }
  },
  "switch": {
-  "center_px": [
-   973.75,
-   1330.0
-  ],
-  "image_box_px": [
-   940.25,
-   1259.5,
-   1007.25,
-   1400.5
-  ],
-  "sprite_origin_px": [
-   937,
-   1256
-  ],
-  "sprite_size_px": [
-   74,
-   148
-  ],
-  "positions": {
-   "top": "FAT",
-   "mid": "off",
-   "bottom": "BRIGHT"
+  "octave": {
+   "center_px": [
+    973.75,
+    1330.0
+   ],
+   "image_box_px": [
+    940.25,
+    1259.5,
+    1007.25,
+    1400.5
+   ],
+   "sprite_origin_px": [
+    937,
+    1256
+   ],
+   "sprite_size_px": [
+    74,
+    148
+   ],
+   "positions": {
+    "top": "FAT",
+    "mid": "off",
+    "bottom": "BRIGHT"
+   }
+  },
+  "voice": {
+   "center_px": [
+    261.25,
+    1330.0
+   ],
+   "image_box_px": [
+    227.75,
+    1259.5,
+    294.75,
+    1400.5
+   ],
+   "sprite_origin_px": [
+    224,
+    1256
+   ],
+   "sprite_size_px": [
+    74,
+    148
+   ],
+   "positions": {
+    "top": "1 (d\u00e9faut)",
+    "bottom": "2"
+   }
   }
  },
  "leds": {

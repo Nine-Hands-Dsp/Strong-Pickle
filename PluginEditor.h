@@ -8,8 +8,8 @@
 #include "NHKnob.h"
 
 //==============================================================================
-// Inverseur OCTAVE (design v017) : 3 images completes (haut = FAT, milieu = off, bas = BRIGHT) posees exactement
-// dans la meme fenetre (74 x 148 px du fond). Passage haut <-> bas par le milieu ~55 ms.
+// Inverseurs (design v018) : images completes posees exactement dans la meme fenetre (74 x 148 px du fond).
+// OCTAVE : haut = FAT, milieu = off, bas = BRIGHT. VOICE : haut = 1, bas = 2. Passage haut <-> bas par le milieu ~55 ms.
 //==============================================================================
 class LeverSwitch : public juce::Component
 {
@@ -20,7 +20,9 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void tick (double nowMs);
-    juce::Image images[3];                   // 0 = bas (BRIGHT), 1 = milieu (off), 2 = haut (FAT)
+    void setWindow (juce::Rectangle<float> r);              // place exacte dans la fenetre (fractions de pixel comprises)
+    void rebuild (float scale);                             // images reduites une fois a la taille de l'ecran (timer)
+    juce::Image images[3];                   // 0 = bas (BRIGHT / 2), 1 = milieu (off / passage), 2 = haut (FAT / 1)
     std::function<void()> onRightClick, onUserChange;
 
 private:
@@ -28,13 +30,15 @@ private:
     float valueOf (int frame) const;
     void moveTo (int newFrame);
     const bool three;
+    juce::Image fitted[3];
+    juce::Rectangle<float> drawRect;
     juce::ParameterAttachment attachment;
     int frame = 0, shownFrame = 0, targetFrame = 0;     // positions : 0 = bas, 1 = milieu, 2 = haut
     double transitionUntil = 0.0;
 };
 
 //==============================================================================
-// Footswitch (cuit dans le fond du design v017) : fonctionnement d'Echoflex ; bouton rond assombri a l'appui.
+// Footswitch (cuit dans le fond du design) : fonctionnement d'Echoflex ; bouton rond assombri a l'appui.
 //==============================================================================
 class FootSwitchArea : public juce::Component
 {
@@ -109,15 +113,15 @@ private:
 
     juce::Image background, bgScaled, ledGlow, ledGlowS, octGlow, octGlowS, pickleGlow, pickleGlowS;
     int cacheW = 0, cacheH = 0;
-    float cacheScale = 0.0f, forcedScale = 0.0f;
+    float cacheScale = 0.0f, forcedScale = 0.0f, paintScale = 1.0f;
     int resizeSettle = 0;
     void* lastPeer = nullptr;
     double lastPaintMs = 0.0, repaintAskedMs = 0.0, lastScaleCheckMs = 0.0, lastRendererCheckMs = 0.0;
     juce::Typeface::Ptr labelFace, boldFace, lightFace, regularFace;
 
-    // 5 potards nh::Knob (ordre des parametres : loudness, sustain, filter, crunch, scoop)
+    // 6 potards nh::Knob (loudness, sustain, filter, crunch, scoop, clip)
     std::unique_ptr<nh::Knob> knobs[PickleAudioProcessor::numRamped];
-    LeverSwitch octaveSwitch;
+    LeverSwitch octaveSwitch, voiceSwitch;
     FootSwitchArea footswitch;
 
     float ledLevel = 0.0f, drawnLed = -1.0f;

@@ -1,21 +1,16 @@
 #pragma once
 //==============================================================================
 // STRONG PICKLE (NINE HANDS | DSP) - moteur audio, sans dependance JUCE (testable hors plugin).
-// Reproduction Jumbo Fuzz MkII.
-// v2.0 : moteur,,
-// potard par potard et sur un enregistrement de guitare. v2.1 : calage conjoint des analyses du 23 et du
-// 24 dec. 2026 (Sustain 5 et Sustain 0 : reponse de chaque potard mesuree avec et sans saturation). Remplace le modele par
-// composants des versions 1.x (PickleCircuit.h). Structure :
+// Fuzz a trois etages d'ecretage. Structure :
 //  IN -> [OCTAVE] -> [sur-echantillonnage x4]
 //     -> passe-haut 2 x 2e ordre, passe-bas 2e ordre       (grave et aigu retires avant la fuzz)
 //     -> SUSTAIN -> 1er ecretage
 //     -> passe-haut, passe-bas 2e ordre -> CRUNCH / CLIP -> 2e ecretage
 //     -> tone stack FILTER (branche passe-bas + branche passe-haut)
-//     -> SCOOP / VOICE (bascule grave / aigu, passe-bas raide) -> 3e ecretage, franc
+//     -> SCOOP / VOICE 1 ou 2 (bascule grave / aigu, passe-bas raide) -> 3e ecretage, franc
 //     -> [decimation] -> passe-bas 2e ordre, SCOOP (coupe-bas de sortie), egalisation -> LOUDNESS -> OUT
-// Les valeurs sont dans PickleCalib.h (genere par tools/analyse_fit).
-// OCTAVE (ajout Strong Pickle) : dephaseur
-// (gains 1 et 0,78) et deux diodes Schottky : redressement double alternance, la frequence double, puis la
+// Les valeurs sont dans PickleCalib.h.
+// OCTAVE : dephaseur (gains 1 et 0,78) et deux diodes Schottky : redressement double alternance, la frequence double, puis la
 // fuzz l'ecrete. Inverseur : haut = Fat (liaison 15 nF), milieu = off, bas = Bright (liaison 1 nF).
 //==============================================================================
 
@@ -199,10 +194,10 @@ namespace pickle
     {
         float loudness = 5.0f, sustain = 5.0f, filter = 5.0f;   // 0..10 comme sur la pedale
         float crunch = 5.0f, scoop = 5.0f;                      // petits potards 0..10
-        float voice = 0.0f, clip = 10.0f;                       // reglages internes de la MkII (clic droit), 0..10
-        int   octave = 0;                                       // ajout Strong Pickle : 0 off, 1 Fat, 2 Bright
+        float voice = 0.0f, clip = 10.0f;                       // VOICE : 0 = position 1, 10 = position 2 ; CLIP 0..10
+        int   octave = 0;                                       // 0 off, 1 Fat, 2 Bright
         bool  active = true;
-        int   gate = 1;                                         // ajout Strong Pickle : 0 = off, 1 leger (defaut, v1.9.1), 2 moyen, 3 fort
+        int   gate = 1;                                         // noise gate : 0 = off, 1 leger (defaut, v1.9.1), 2 moyen, 3 fort
     };
 
     // interpolation cubique monotone (Fritsch-Carlson) : passe par tous les points mesures, sans depassement

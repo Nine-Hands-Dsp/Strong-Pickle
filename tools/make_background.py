@@ -596,7 +596,7 @@ _sys.path.insert(0, HERE)
 from label_font import render as _render_label
 tx, ty = OCT_PX
 # etiquettes : OCTAVE sous l'inverseur (comme CRUNCH / SCOOP), FAT au-dessus et BRIGHT en dessous du levier
-# (positions de l'inverseur Fat / Bright de l'Ultimate Octave ; milieu = sans octave)
+# (positions de l'inverseur Fat / Bright ; milieu = sans octave)
 inkc = np.array([160, 181, 136], np.float32)
 def _label(text, cx, cy, cap):
     lab = _render_label(text, 'BarlowCondensed-Bold.ttf', cap, cap * 0.13).astype(np.float32) / 255.0

@@ -8,6 +8,37 @@
 
 namespace nh
 {
+// Reduction propre : par moities successives puis ajustement final (jamais plus de 2x d'un coup : pas de bords en escalier).
+// Jamais d'agrandissement : l'image d'origine est rendue telle quelle.
+inline juce::Image fitImage (const juce::Image& src, int w, int h)
+{
+    if (src.isNull() || w <= 0 || h <= 0 || w >= src.getWidth()) return src;
+    juce::Image img = src.convertedToFormat (juce::Image::ARGB);
+    while (img.getWidth() / 2 >= w && img.getHeight() / 2 >= h && img.getWidth() > 1 && img.getHeight() > 1)
+    {
+        // moyenne exacte de 2 x 2 pixels (alpha premultiplie)
+        const int nw = img.getWidth() / 2, nh2 = img.getHeight() / 2;
+        juce::Image half (juce::Image::ARGB, nw, nh2, false);
+        const juce::Image::BitmapData in (img, juce::Image::BitmapData::readOnly);
+        juce::Image::BitmapData out (half, juce::Image::BitmapData::writeOnly);
+        for (int y = 0; y < nh2; ++y)
+        {
+            const auto* a = in.getLinePointer (y * 2);
+            const auto* b = in.getLinePointer (y * 2 + 1);
+            auto* o = out.getLinePointer (y);
+            for (int x = 0; x < nw; ++x)
+            {
+                const auto* pa = a + x * 2 * in.pixelStride;
+                const auto* pb = b + x * 2 * in.pixelStride;
+                for (int c = 0; c < 4; ++c)
+                    o[x * out.pixelStride + c] = (juce::uint8) ((pa[c] + pa[in.pixelStride + c] + pb[c] + pb[in.pixelStride + c] + 2) / 4);
+            }
+        }
+        img = half;
+    }
+    return (img.getWidth() == w && img.getHeight() == h) ? img : img.rescaled (w, h, juce::Graphics::highResamplingQuality);
+}
+
 struct KnobStyle      // hors de la classe : GCC refuse « Style s = {} » sur une structure imbriquee a initialiseurs
 {
     float startAngle = juce::degreesToRadians (-135.0f);
@@ -43,12 +74,15 @@ public:
         return c.getDistanceFrom ({ (float) x, (float) y }) <= (float) juce::jmin (getWidth(), getHeight()) * 0.5f;
     }
 
+    // carre de dessin exact (en unites du composant, fractions de pixel comprises) ; par defaut : centre du composant
+    void setDrawRect (juce::Rectangle<float> r) { drawRect = r; resizeSettle = frame.isValid() ? 3 : 1; }
     void resized() override { resizeSettle = frame.isValid() ? 3 : 1; }
 
     void paint (juce::Graphics& g) override
     {
         // bords nets : echelle physique reelle (125 / 150 % sous Windows), simple lecture ; le timer reconstruit les caches
         paintScale = g.getInternalContext().getPhysicalPixelScaleFactor();
+        g.setOpacity (1.0f);
         if (frame.isValid()) g.drawImage (frame, getLocalBounds().toFloat());
     }
 
@@ -75,6 +109,14 @@ private:
         return juce::jmax (1.0f, paintScale, (float) juce::Component::getApproximateScaleFactorForComponent (this));
     }
 
+    juce::Rectangle<float> area() const
+    {
+        if (! drawRect.isEmpty()) return drawRect;
+        const auto b = getLocalBounds().toFloat();
+        const float d = juce::jmin (b.getWidth(), b.getHeight());
+        return b.withSizeKeepingCentre (d, d);
+    }
+
     float angleFor (float v) const { return style.startAngle + v * (style.endAngle - style.startAngle); }
 
     void setNormalised (float v, bool inGesture)
@@ -89,7 +131,7 @@ private:
     juce::AffineTransform place (const juce::Image& img, juce::Point<float> c, float a) const
     {
         return juce::AffineTransform::translation (-img.getWidth() * 0.5f, -img.getHeight() * 0.5f)
-                   .scaled (1.0f / scale).rotated (a).translated (c.x, c.y);
+                   .scaled (1.0f / (scale * fitRatio)).rotated (a).translated (c.x, c.y);
     }
 
     void timerCallback() override
@@ -126,26 +168,30 @@ private:
         juce::Graphics g (frame);
         g.addTransform (juce::AffineTransform::scale (scale));
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        const auto b = getLocalBounds().toFloat();
-        const auto d = juce::jmin (b.getWidth(), b.getHeight());
+        const auto b = area();
+        const auto d = b.getWidth();
         const auto c = b.getCentre();
         if (shadowCache.isValid()) g.drawImageTransformed (shadowCache, place (shadowCache, c + style.shadowOffset * d, a), false);
         g.drawImageTransformed (stack, place (stack, c, a), false);
-        if (highlightCache.isValid()) g.drawImage (highlightCache, b.withSizeKeepingCentre (d, d));
+        if (highlightCache.isValid()) g.drawImageTransformed (highlightCache, place (highlightCache, c, 0.0f), false);
     }
 
     void rebuildCache()
     {
         scale = currentScale();
-        const int px = juce::roundToInt (juce::jmin (getWidth(), getHeight()) * scale);
+        const float want = area().getWidth() * scale;
+        const int px = juce::roundToInt (want);
+        fitRatio = (float) px / juce::jmax (1.0f, want);
         if (px <= 0) return;
         auto fit = [px] (const juce::Image& src)
         {
             if (src.isNull()) return juce::Image();
+            const auto small = fitImage (src, px, px);
+            if (small.getWidth() == px && small.getHeight() == px) return small;
             juce::Image out (juce::Image::ARGB, px, px, true);
             juce::Graphics g (out);
             g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            g.drawImage (src, juce::Rectangle<float> (0.0f, 0.0f, (float) px, (float) px), juce::RectanglePlacement::centred);
+            g.drawImage (small, juce::Rectangle<float> (0.0f, 0.0f, (float) px, (float) px), juce::RectanglePlacement::centred);
             return out;
         };
         shadowCache = fit (layers.shadow);
@@ -161,7 +207,8 @@ private:
     Style style;
     juce::ParameterAttachment attachment;
     juce::Image stack, shadowCache, highlightCache, frame, scratch;
-    float forcedScale = 0.0f, paintScale = 1.0f;
+    juce::Rectangle<float> drawRect;
+    float forcedScale = 0.0f, paintScale = 1.0f, fitRatio = 1.0f;
     float scale = 1.0f, target = 0.0f, shown = 0.0f, lastAngle = 0.0f;
     float lastY = 0.0f;
     float drawnAngle = 1.0e9f;

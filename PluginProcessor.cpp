@@ -12,7 +12,7 @@ static const PicklePreset factoryPresets[] =
     // v2.1 : moteur. CRUNCH vers la droite = plus compresse (sens de la pedale).
     //  nom                      loud  sust  filt  crunch scoop  octave
     { "Classic Pickle",          5.0f, 5.0f, 5.0f, 5.0f,  5.0f },   // tous les potards a midi
-    { "Siamese Dream",           5.0f, 7.0f, 5.5f, 10.f,  5.0f },   // op-amp de Corgan : sustain vers 14 h, tone a midi, mediums a peine creuses, compresse
+    { "Siamese Dream",           5.0f, 7.0f, 5.5f, 10.f,  5.0f },   // sustain vers 14 h, filter a midi, mediums a peine creuses, compresse
     { "Smooth Low Fuzz",         6.5f, 2.5f, 5.0f, 8.0f,  5.0f },   // sustain vers 9 h : fuzz lisse
     { "Sputter Zone",            5.5f, 4.0f, 5.5f, 2.0f,  5.0f },   // sustain sous midi, crunch bas : les fins de notes se cassent
     { "Open Crunch",             5.0f, 4.0f, 6.0f, 0.0f,  5.0f },
@@ -22,8 +22,8 @@ static const PicklePreset factoryPresets[] =
     { "Amp Pusher",              9.5f, 1.5f, 6.5f, 5.0f,  5.0f },   // peu de fuzz, beaucoup de volume devant un ampli deja sature
     { "Bass Pickle",             5.0f, 4.0f, 3.5f, 8.0f,  6.0f },
     { "Doom Sludge",             6.0f, 10.f, 4.5f, 10.f,  7.0f },
-    { "7 Words",                 5.0f, 6.0f, 6.0f, 5.0f,  4.5f },   // Deftones, intro de 7 Words (Adrenaline) : riff hache, epais et net, mediums presents
-    { "Octave Lead",             5.0f, 7.5f, 6.5f, 10.f,  5.0f, 1 },// OCTAVE Fat : octave au-dessus facon Ultimate Octave, micro manche apres la 12e case
+    { "7 Words",                 5.0f, 6.0f, 6.0f, 5.0f,  4.5f },   // riff hache, epais et net, mediums presents
+    { "Octave Lead",             5.0f, 7.5f, 6.5f, 10.f,  5.0f, 1 },// OCTAVE Fat : octave au-dessus, micro manche apres la 12e case
 };
 
 int PickleAudioProcessor::getNumFactoryPresets() { return (int) std::size (factoryPresets); }
@@ -35,7 +35,7 @@ const PicklePreset& PickleAudioProcessor::getFactoryPreset (int i)
 
 const char* PickleAudioProcessor::rampedId (int i)
 {
-    static const char* ids[numRamped] = { "loudness", "sustain", "filter", "crunch", "scoop" };
+    static const char* ids[numRamped] = { "loudness", "sustain", "filter", "crunch", "scoop", "clip" };
     return ids[jlimit (0, numRamped - 1, i)];
 }
 
@@ -54,8 +54,10 @@ const PickleAudioProcessor::LearnDef& PickleAudioProcessor::learnDef (int i)
         { "filter",   "Filter",     ccFilter,   learnContinuous },
         { "crunch",   "Crunch",     ccCrunch,   learnContinuous },  // v1.6 : petit potard
         { "scoop",    "Scoop",      ccScoop,    learnContinuous },  // v1.6 : petit potard
-        { "active",   "Bypass", ccBypassFs, learnFootswitch },
+        { "clip",     "Clip",       -1,         learnContinuous },  // v2.2 : petit potard
+        { "active",   "Bypass",     ccBypassFs, learnFootswitch },
         { "octave",   "Octave",     ccOctave,   learnToggle },      // 0-42 Off, 43-84 Fat, 85-127 Bright
+        { "voice",    "Voice",      -1,         learnToggle },      // v2.2 : 0-63 = 1, 64-127 = 2
     };
     return defs[jlimit (0, numLearn - 1, i)];
 }
@@ -102,15 +104,12 @@ AudioProcessorValueTreeState::ParameterLayout PickleAudioProcessor::createLayout
                                                          StringArray { "Latching (127 / 0)", "Momentary (toggle)" }, 0));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "gate", 1 }, "Noise Gate", gateNames(), 1));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "octave", 1 }, "Octave", octaveNames(), d.octave));
-    // reglages internes de la MkII (clic droit > Settings), ajoutes en v2.0 a la fin : l'ordre des anciens parametres ne change pas
-    auto trim = [] (const String& id, const String& name, float def)
-    {
-        return std::make_unique<AudioParameterFloat> (
-            ParameterID { id, 2 }, name, NormalisableRange<float> (0.0f, 10.0f, 0.01f), def,
-            AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 10.0f)) + " %"; }));
-    };
-    p.push_back (trim ("voice", "Voice", 0.0f));
-    p.push_back (trim ("clip",  "Clip",  10.0f));
+    // ajoutes en v2.0 a la fin : l'ordre des anciens parametres ne change pas. v2.2 : VOICE = inverseur 1 / 2 (memes identifiants,
+    // memes positions 0 et 1 pour l'automation), CLIP = potard de la facade
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "voice", 2 }, "Voice", voiceNames(), 0));
+    p.push_back (std::make_unique<AudioParameterFloat> (
+        ParameterID { "clip", 2 }, "Clip", NormalisableRange<float> (0.0f, 10.0f, 0.01f), 10.0f,
+        AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v * 10.0f)) + " %"; })));
     return { p.begin(), p.end() };
 }
 
@@ -235,12 +234,17 @@ void PickleAudioProcessor::handleMidi (MidiBuffer& midi)
                 if (ramps[lsbOf].msb >= 0)
                     knobFromCC (lsbOf, (float) (ramps[lsbOf].msb * 128 + v) / 16383.0f);   // CC 14 bits
             }
-            else if (ctl == 6)
+            else if (ctl == lVoice)
+            {
+                setParamFromAudio (ctl, v < 64 ? 0.0f : 1.0f);                      // 0-63 = 1, 64-127 = 2
+                currentPreset = -1;
+            }
+            else if (ctl == lOctave)
             {
                 setParamFromAudio (ctl, v < 43 ? 0.0f : (v < 85 ? 1.0f : 2.0f));   // 0-42 Off, 43-84 Fat, 85-127 Bright
                 currentPreset = -1;
             }
-            else if (ctl == 5)
+            else if (ctl == lFoot)
             {
                 int& prev = prevFsCC[ctl];
                 const float cur = pendingSet[ctl].load() ? pendingValue[ctl].load() : rawAt (rActive);
@@ -274,7 +278,7 @@ void PickleAudioProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&
         buffer.clear (c, 0, n);
 
     pickle::Params p;
-    float* knobs[numRamped] = { &p.loudness, &p.sustain, &p.filter, &p.crunch, &p.scoop };
+    float* knobs[numRamped] = { &p.loudness, &p.sustain, &p.filter, &p.crunch, &p.scoop, &p.clip };
     for (int k = 0; k < numRamped; ++k)
     {
         auto& r = ramps[k];
@@ -292,8 +296,7 @@ void PickleAudioProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer&
     p.octave = jlimit (0, 2, roundToInt (rawAt (rOctave)));
     p.active = rawAt (rActive) > 0.5f;
     p.gate   = jlimit (0, 3, roundToInt (rawAt (rGate)));
-    p.voice  = rawAt (rVoice);
-    p.clip   = rawAt (rClip);
+    p.voice  = rawAt (rVoice) > 0.5f ? 10.0f : 0.0f;          // inverseur 1 / 2
 
     const int nCh = jmin (2, buffer.getNumChannels());
     float* io[2] = { buffer.getWritePointer (0), nCh > 1 ? buffer.getWritePointer (1) : nullptr };
@@ -337,8 +340,11 @@ static float convertOldSwitch (const char* id, float v)
     return v;
 }
 
-// v2.0 : CRUNCH tourne dans le sens de la vraie pedale (droite = compresse) ; avant, c'etait l'inverse
+// v2.0 : CRUNCH vers la droite = compresse ; avant, c'etait l'inverse
 static float convertCrunchV3 (float v) { return jlimit (0.0f, 10.0f, 10.0f - v); }
+
+// v2.2 : VOICE = inverseur 1 / 2 (index 0 / 1) ; en v2.0 et v2.1, reglage 0..10 -> position la plus proche
+static float convertVoiceV4 (float v) { return v >= 5.0f ? 1.0f : 0.0f; }
 
 bool PickleAudioProcessor::saveUserPreset (int slot)
 {
@@ -352,7 +358,7 @@ bool PickleAudioProcessor::saveUserPreset (int slot)
         if (e->getIntAttribute ("slot") == slot) { root->removeChildElement (e, true); break; }
     auto* e = root->createNewChildElement ("Preset");
     e->setAttribute ("slot", slot);
-    e->setAttribute ("v", 3);                                  // v1.6 : crunch / scoop en potards 0..10 ; v2.0 : sens de crunch
+    e->setAttribute ("v", 4);                                  // v1.6 : crunch / scoop en potards 0..10 ; v2.0 : sens de crunch ; v2.2 : voice 1 / 2
     for (auto* id : presetIds) e->setAttribute (id, (double) raw (id));
     const bool ok = root->writeTo (file);
     if (ok) { currentPreset = 100 + slot; ++presetCounter; }
@@ -375,6 +381,7 @@ bool PickleAudioProcessor::loadUserPreset (int slot)
                     float v = (float) e->getDoubleAttribute (id);
                     if (oldSwitches) v = convertOldSwitch (id, v);
                     if (e->getIntAttribute ("v", 1) < 3 && std::strcmp (id, "crunch") == 0) v = convertCrunchV3 (v);
+                    if (e->getIntAttribute ("v", 1) < 4 && std::strcmp (id, "voice") == 0)  v = convertVoiceV4 (v);
                     setParamValue (id, v);
                 }
                 else if (std::strcmp (id, "octave") == 0) setParamValue (id, 0.0f);   // presets d'avant la v1.3 : sans octave
@@ -405,7 +412,7 @@ void PickleAudioProcessor::getStateInformation (MemoryBlock& dest)
     for (int i = 0; i < numLearn; ++i)
         state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
     state.setProperty ("midiMapVersion", 2, nullptr);
-    state.setProperty ("knobsVersion", 3, nullptr);           // v1.6 : crunch / scoop en potards ; v2.0 : sens de crunch
+    state.setProperty ("knobsVersion", 4, nullptr);           // v1.6 : crunch / scoop en potards ; v2.0 : sens de crunch ; v2.2 : voice 1 / 2
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -431,13 +438,15 @@ void PickleAudioProcessor::setStateInformation (const void* data, int size)
                 ccMap[i].store (factory ? -1 : loaded[i]);
             // projets d'avant la v1.6 : CRUNCH / SCOOP etaient des inverseurs (0 / 1) -> meme son avec les potards
             // projets d'avant la v2.0 : sens de CRUNCH inverse, VOICE / CLIP a leur valeur par defaut
+            // projets des v2.0 et v2.1 : VOICE etait un reglage 0..10
             const int kv = (int) state.getProperty ("knobsVersion", 1);
-            if (kv < 3)
+            if (kv < 4)
                 for (int i = 0; i < state.getNumChildren(); ++i)
                 {
                     auto c = state.getChild (i);
                     const auto id = c.getProperty ("id").toString();
-                    if (id == "crunch" || id == "scoop")
+                    if (id == "voice") c.setProperty ("value", convertVoiceV4 ((float) c.getProperty ("value")), nullptr);
+                    if (kv < 3 && (id == "crunch" || id == "scoop"))
                     {
                         float v = (float) c.getProperty ("value");
                         if (kv < 2) v = convertOldSwitch (id.toRawUTF8(), v);

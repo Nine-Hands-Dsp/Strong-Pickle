@@ -1,2 +1,0 @@
-#include "/home/claude/sp18/PickleDSP.h"
-extern "C" void eng(const float*k,int gate,int oct,const float*in,float*out,int n,double sr){pickle::Engine e;e.prepare(sr,1);pickle::Params p;p.loudness=k[0]*10;p.sustain=k[1]*10;p.filter=k[2]*10;p.scoop=k[3]*10;p.crunch=k[4]*10;p.voice=k[5]*10;p.clip=k[6]*10;p.gate=gate;p.octave=oct;std::copy(in,in+n,out);for(int i=0;i<n;i+=64){float*io[1]={out+i};e.process(io,std::min(64,n-i),p);}}

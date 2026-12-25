@@ -37,17 +37,24 @@ int main (int argc, char** argv)
         {
             XmlElement x ("STRONGPICKLE"); x.setAttribute ("knobsVersion", kv); x.setAttribute ("midiMapVersion", 2);
             auto add = [&] (const char* id, double v) { auto* e = x.createNewChildElement ("PARAM"); e->setAttribute ("id", id); e->setAttribute ("value", v); };
-            add ("crunch", crunch); add ("loudness", 7.0); if (trims) { add ("voice", 2.5); add ("clip", 5.0); }
-            MemoryBlock mb; AudioProcessor::copyXmlToBinary (x, mb); proc.setParamValue ("voice", 10.f); proc.setStateInformation (mb.getData(), (int) mb.getSize());
+            add ("crunch", crunch); add ("loudness", 7.0); if (trims) { add ("voice", kv < 4 ? 7.5 : 1.0); add ("clip", 5.0); }
+            MemoryBlock mb; AudioProcessor::copyXmlToBinary (x, mb); proc.setParamValue ("voice", 1.f); proc.setStateInformation (mb.getData(), (int) mb.getSize());
             std::printf ("etat v%d crunch %.1f -> crunch %.1f loudness %.1f voice %.1f clip %.1f\n", kv, crunch, proc.raw ("crunch"), proc.raw ("loudness"), proc.raw ("voice"), proc.raw ("clip"));
         };
-        put (1, 1.0f, false); put (2, 2.0f, false); put (3, 2.0f, true);
+        put (1, 1.0f, false); put (2, 2.0f, false); put (3, 2.0f, true); put (4, 2.0f, true);
     }
     shot ("pickle_default", 0, true,  false, PickleAudioProcessorEditor::defaultH);
     shot ("pickle_status",  0, true,  true,  PickleAudioProcessorEditor::refH);
     shot ("pickle_crunch",  4, true,  false, PickleAudioProcessorEditor::refH);
     shot ("pickle_scoop",   5, true,  false, PickleAudioProcessorEditor::refH);
     shot ("pickle_bypass",  6, false, false, PickleAudioProcessorEditor::refH);
+    {
+        ped->setScaledHeight (PickleAudioProcessorEditor::refH); ped->forceRenderScale (2.0f);
+        proc.applyFactoryPreset (0); proc.setParamValue ("voice", 1.0f); proc.setParamValue ("clip", 4.0f); pump (110);
+        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+        File f (out + "/pickle_voice2.png"); f.deleteFile();
+        FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+    }
     shot ("pickle_octave", 12, true,  false, PickleAudioProcessorEditor::refH);           // Fat (haut)
     {
         proc.applyFactoryPreset (12); proc.setParamValue ("octave", 2.0f); pump (20);         // Bright (bas)
@@ -73,6 +80,27 @@ int main (int argc, char** argv)
     };
     exact ("pickle_exact", 12, true);
     exact ("pickle_exact_bypass", 0, false);
+    {   // tous les potards a midi, VOICE 1, OCTAVE off, effet actif : compare au rendu valide du design v018
+        proc.applyFactoryPreset (0); proc.setParamValue ("clip", 5.0f); pump (140);
+        auto save = [&] (const String& name)
+        {
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1800.0f / (float) ed->getHeight());
+            File f (out + "/" + name + ".png"); f.deleteFile();
+            FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+        };
+        proc.setParamValue ("active", 1.f); pump (140); save ("pickle_v018_midi");
+        for (float sc : { 1.0f, 1.25f, 1.5f })                                          // fenetre par defaut, ecran a 100 / 125 / 150 %
+        {
+            ped->setScaledHeight (PickleAudioProcessorEditor::defaultH); ped->forceRenderScale (sc); pump (12);
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, sc);
+            File f (out + "/pickle_ecran_" + String (roundToInt (sc * 100.0f)) + ".png"); f.deleteFile();
+            FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
+        }
+        ped->setScaledHeight (900); ped->forceRenderScale (2.0f); pump (12);
+        proc.setParamValue ("voice", 1.0f); pump (3); save ("pickle_v018_voice2");      // ligne d'etat « Voice  2 »
+        proc.setParamValue ("clip", 7.0f); pump (3); save ("pickle_v018_clip");         // ligne d'etat « Clip  70 % »
+        proc.applyFactoryPreset (0);
+    }
 
     // animation des inverseurs : chaque image (haut, milieu pendant la bascule, bas) capturee dans la meme fenetre
     {
@@ -83,20 +111,20 @@ int main (int argc, char** argv)
             File f (out + "/" + name + ".png"); f.deleteFile();
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
         };
-        proc.setParamValue ("octave", 1.0f); proc.setParamValue ("crunch", 1.0f); pump (10); cap ("anim_0_haut");
-        proc.setParamValue ("octave", 2.0f); proc.setParamValue ("crunch", 0.0f); cap ("anim_1_milieu");   // avant les 55 ms
+        proc.setParamValue ("octave", 1.0f); proc.setParamValue ("voice", 0.0f); pump (10); cap ("anim_0_haut");
+        proc.setParamValue ("octave", 2.0f); proc.setParamValue ("voice", 1.0f); cap ("anim_1_milieu");   // avant les 55 ms
         pump (10); cap ("anim_2_bas");
-        proc.setParamValue ("octave", 0.0f); pump (10); cap ("anim_3_octave_off");
+        proc.setParamValue ("octave", 0.0f); proc.setParamValue ("voice", 0.0f); pump (10); cap ("anim_3_octave_off");
     }
 
-    // v1.9 : les 5 potards nh::Knob en mouvement (GIF de controle : lent, rapide, tres rapide, arret)
+    // les 6 potards nh::Knob en mouvement (GIF de controle : lent, rapide, tres rapide, arret)
     {
         ped->setScaledHeight (900); ped->forceRenderScale (2.0f);
         proc.applyFactoryPreset (0); pump (10);
         int n = 0;
         auto cap = [&]
         {
-            auto img = ed->createComponentSnapshot ({ 80, 60, 457, 320 }, true, 1.0f);
+            auto img = ed->createComponentSnapshot ({ 80, 60, 457, 350 }, true, 1.0f);
             File f (out + "/knob_" + String (n++).paddedLeft ('0', 4) + ".png"); f.deleteFile();
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
         };
@@ -106,7 +134,7 @@ int main (int argc, char** argv)
             {
                 const float v = from + (to - from) * (float) i / (float) frames;
                 proc.setParamValue ("crunch", v); proc.setParamValue ("scoop", 10.0f - v);
-                proc.setParamValue ("loudness", v); proc.setParamValue ("sustain", 10.0f - v); proc.setParamValue ("filter", v);
+                proc.setParamValue ("loudness", v); proc.setParamValue ("sustain", 10.0f - v); proc.setParamValue ("filter", v); proc.setParamValue ("clip", v);
                 MessageManager::getInstance()->runDispatchLoopUntil (34);
                 cap();
             }
@@ -150,14 +178,13 @@ int main (int argc, char** argv)
             FileOutputStream os (f); PNGImageFormat().writeImageToStream (img, os);
             std::printf ("%s\n", f.getFullPathName().toRawUTF8());
         };
-        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v2.1.0", NineHandsMenu::icoPedal,
-                { { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true },
-                  { "Load user preset", false, true, false, true }, { "Save user preset", false, true, false, true }, { "", true },
-                  { "Noise gate", false, true, false, true }, { "Settings", false, true, false, true }, { "MIDI", false, true, false, true },
-                  { "", true }, { "Strong Pickle v2.1.0  NINE HANDS | DSP", false, false, false, false } }, 2);
-        render ("pickle_menu_knob", "Crunch", "MIDI: not assigned", NineHandsMenu::icoKnob,
-                { { "MIDI Learn: Crunch", false, false, false, true }, { "Clear MIDI: Crunch", false, false, false, false }, { "", true },
-                  { "Plugin size", false, true, false, true }, { "", true }, { "Factory presets", false, true, false, true } }, 0);
+        render ("pickle_menu", "Strong Pickle", "Jumbo fuzz  v" JucePlugin_VersionString, NineHandsMenu::icoPedal,
+                { { "Factory presets", false, true, false, true }, { "Load user preset", false, true, false, true }, { "Save user preset", false, true, false, true },
+                  { "", true }, { "Settings", false, true, false, true }, { "", true }, { "MIDI", false, true, false, true }, { "", true },
+                  { "Plugin size", false, true, false, true }, { "Glow intensity", false, true, false, true } }, 4);
+        render ("pickle_menu_knob", "Clip", "MIDI: not assigned", NineHandsMenu::icoKnob,
+                { { "MIDI Learn: Clip", false, false, false, true }, { "Clear MIDI: Clip", false, false, false, false },
+                  { "Cancel MIDI learn", false, false, false, false } }, 0);
         render ("pickle_menu_size", "Plugin size", "Window", NineHandsMenu::icoSize,
                 { { "60 %  (default)", false, false, true, true }, { "75 %", false, false, false, true }, { "100 %", false, false, false, true },
                   { "", true }, { "Default size (new windows)", false, true, false, true } }, 1);

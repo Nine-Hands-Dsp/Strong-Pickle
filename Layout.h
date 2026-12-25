@@ -1,7 +1,7 @@
-// Strong Pickle 1.9 - design v017 (dossier d'integration « Strong-Pickle_UI_Integration », design/source/ui_v017/)
+// Strong Pickle 2.2 - design v018 (dossier d'integration « Strong-Pickle_UI_Integration », design/source/ui_v018/)
 // Repere 617.5 x 900 pt = fond 1235 x 1800 px / 2. Positions reprises telles quelles du mockup (Layout_new.h / layout_meta.json).
 // Textes, logo, jacks, footswitch, ombres et occlusion sont CUITS dans background.png : le code ne dessine que
-// les potards, l'inverseur OCTAVE, les LED allumees, PICKLE allume et le texte de l'ecran.
+// les potards, les inverseurs VOICE et OCTAVE, les LED allumees, PICKLE allume et le texte de l'ecran.
 // (ecrit a la main : tools/legacy_v1/make_art.py ne sert plus)
 #pragma once
 #include <juce_graphics/juce_graphics.h>
@@ -9,17 +9,20 @@ namespace layout
 {
     constexpr float frameW = 617.50f, frameH = 900.00f;
 
-    // 5 potards, meme course -135 / +135 deg. Ordre = parametres du processeur : loudness, sustain, filter, crunch, scoop
-    // (sur la facade : SCOOP a gauche, CRUNCH a droite). knobDraw = cote du carre de dessin de l'image 800 x 800 (792 px visibles).
-    const juce::Point<float> knobPos[5] = { { 163.125f, 138.000f }, { 454.375f, 138.000f }, { 308.750f, 283.000f },
-                                            { 454.375f, 327.000f }, { 163.125f, 327.000f } };
-    const float knobR[5]    = { 65.00f, 65.00f, 47.50f, 32.50f, 32.50f };
-    const float knobDraw[5] = { 131.313f, 131.313f, 95.960f, 65.656f, 65.656f };
-    const int   knobSet[5]  = { 0, 0, 0, 1, 1 };          // 0 = potard « Pickle » (couronne blanche), 1 = « Pickle Scoop »
+    // 6 potards, meme course -135 / +135 deg. Ordre = commandes du processeur : loudness, sustain, filter, crunch, scoop, clip
+    // (sur la facade : SCOOP a gauche, CLIP au centre, CRUNCH a droite). knobDraw = cote du carre de dessin de l'image 800 x 800 (792 px visibles).
+    const juce::Point<float> knobPos[6] = { { 163.125f, 138.000f }, { 454.375f, 138.000f }, { 308.750f, 218.565f },
+                                            { 454.375f, 327.000f }, { 163.125f, 327.000f }, { 308.750f, 361.815f } };
+    const float knobR[6]    = { 65.00f, 65.00f, 40.00f, 32.50f, 32.50f, 32.50f };
+    const float knobDraw[6] = { 131.313f, 131.313f, 80.808f, 65.656f, 65.656f, 65.656f };
+    const int   knobSet[6]  = { 0, 0, 0, 1, 1, 1 };       // 0 = potard « Pickle » (couronne blanche), 1 = « Pickle Scoop »
 
     // inverseur OCTAVE : fenetre 74 x 148 px a (937, 1256) -> 3 images completes (haut = FAT, milieu = off, bas = BRIGHT)
     const juce::Rectangle<float> octSwitchWin { 468.50f, 628.00f, 37.00f, 74.00f };
     const juce::Point<float> octavePos { 486.875f, 665.000f };
+    // inverseur VOICE : fenetre 74 x 148 px a (224, 1256) -> 2 images completes (haut = 1, bas = 2)
+    const juce::Rectangle<float> voiceSwitchWin { 112.00f, 628.00f, 37.00f, 74.00f };
+    const juce::Point<float> voicePos { 130.625f, 665.000f };
 
     // LED (centres) et surcalques « lentille allumee + halo » 280 x 280 px
     const juce::Point<float> ledPos { 308.750f, 665.000f }, octLedPos { 422.500f, 665.000f };
