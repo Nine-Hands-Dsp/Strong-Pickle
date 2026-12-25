@@ -3,12 +3,13 @@
 // STRONG PICKLE (NINE HANDS | DSP) - moteur audio, sans dependance JUCE (testable hors plugin).
 // Fuzz a trois etages d'ecretage. Structure :
 //  IN -> [OCTAVE] -> [sur-echantillonnage x4]
-//     -> passe-haut 2 x 2e ordre, passe-bas 2e ordre       (grave et aigu retires avant la fuzz)
-//     -> SUSTAIN -> 1er ecretage
-//     -> passe-haut, passe-bas 2e ordre -> CRUNCH / CLIP -> 2e ecretage
+//     -> passe-haut 2 x 2e ordre, passe-bas 2e ordre, correction       (grave et aigu retires avant la fuzz)
+//     -> SUSTAIN -> 1er ecretage, legerement asymetrique
+//     -> passe-haut, passe-bas 2e ordre, correction -> CRUNCH / CLIP -> 2e ecretage
 //     -> tone stack FILTER (branche passe-bas + branche passe-haut)
 //     -> SCOOP / VOICE 1 ou 2 (bascule grave / aigu, passe-bas raide) -> 3e ecretage, franc
-//     -> [decimation] -> passe-bas 2e ordre, SCOOP (coupe-bas de sortie), egalisation -> LOUDNESS -> OUT
+//     -> passe-bas de sortie partiel (l'aigu de l'ecretage reste) -> [decimation]
+//     -> egalisation, SCOOP, coupe-bas raide -> LOUDNESS -> OUT (polarite inversee)
 // Les valeurs sont dans PickleCalib.h.
 // OCTAVE : dephaseur (gains 1 et 0,78) et deux diodes Schottky : redressement double alternance, la frequence double, puis la
 // fuzz l'ecrete. Inverseur : haut = Fat (liaison 15 nF), milieu = off, bas = Bright (liaison 1 nF).
@@ -149,7 +150,8 @@ namespace pickle
             pos = upPos = 0;
         }
         // latence totale (montee + descente) en echantillons a la frequence d'origine
-        static double latency() { return (taps - 1) / (double) factor; }
+        // (la decimation rend l'echantillon de la derniere phase : 3/4 d'echantillon de moins)
+        static double latency() { return (taps - 1) / (double) factor - (factor - 1) / (double) factor; }
 
         // 1 echantillon -> 4 echantillons
         inline void up (float x, float* out) noexcept
@@ -201,8 +203,11 @@ namespace pickle
     };
 
     // interpolation cubique monotone (Fritsch-Carlson) : passe par tous les points mesures, sans depassement
-    inline double pchip (const double* x, const double* y, int n, double t)
+    // e : ecart ajoute a la courbe, dose par q (position 2 de VOICE)
+    inline double pchip (const double* x, const double* yy, int n, double t, const double* e = nullptr, double q = 0.0)
     {
+        const bool two = e != nullptr && q > 0.0;
+        struct Y { const double *a, *b; double q; double operator[] (int k) const { return b != nullptr ? a[k] + q * b[k] : a[k]; } } y { yy, two ? e : nullptr, q };
         if (t <= x[0]) return y[0];
         if (t >= x[n - 1]) return y[n - 1];
         int i = 0; while (i < n - 2 && t > x[i + 1]) ++i;
@@ -242,10 +247,10 @@ namespace pickle
     // Coefficients d'un reglage : calcules une fois, partages par les deux canaux
     struct Voicing
     {
-        enum { preHP1, preHP2, preLP, midHP, midLP, toneLP, tiltLo, tiltHi, lp6a, lp6b, lp6c, lpOut, postLP, numOs };
-        enum { scoopHP, eq1, eq2, eq3, eqHi, sub1, sub2, numPost };
+        enum { preHP1, preHP2, preLP, prePk, midHP, midLP, midPk, toneLP, tiltLo, tiltHi, lp6a, lp6b, lp6c, lpOut, postLP, eqHi, numOs };
+        enum { scoopHP, eq1, eq2, eq3, sub1, sub2, sub3, sub4, numPost };
         Biquad os[numOs], post[numPost];
-        float g1 = 1, g2 = 1, g3 = 1, ta = 0, bias = 0, biasOut = 0, out = 1;
+        float g1 = 1, g2 = 1, g3 = 1, ta = 0, b1 = 0, b1Out = 0, bias = 0, b3 = 0, b3Out = 0, mix = 0, out = 1;
         Clip c1, c2, c3;
 
         static void firstOrder (Biquad& b, double sr, double fZero, double fPole)      // (s + wz) / (s + wp)
@@ -262,41 +267,49 @@ namespace pickle
         void update (double sr, double srO, double sus, double fil, double cru, double scp, double voi, double clp)
         {
             double v[cal::numIds];
-            for (int i = 0; i < cal::numIds; ++i) v[i] = cal::base[i];
+            for (int i = 0; i < cal::numIds; ++i) v[i] = cal::base[i] + voi * cal::voice2[i];
             const std::pair<const cal::Knob*, double> ks[] = { { &cal::kSustain, sus }, { &cal::kFilter, fil }, { &cal::kCrunch, cru },
-                                                               { &cal::kScoop, scp }, { &cal::kVoice, voi }, { &cal::kClip, clp } };
+                                                               { &cal::kScoop, scp }, { &cal::kClip, clp } };
             double slp = 0.0;
             for (auto& [k, x] : ks)
                 for (int c = 0; c < k->nc; ++c)
                 {
-                    const double d = pchip (k->x, k->c[c].y, k->n, x);
-                    if (k->c[c].id == cal::SLP) { slp = std::min (slp, d); continue; }   // passe-bas raide : le plus bas des potards l'emporte
-                    if (k->c[c].mult) v[k->c[c].id] *= std::exp (d); else v[k->c[c].id] += d;
+                    const double d = pchip (k->x, k->c[c].y, k->n, x, k->c[c].d, voi);
+                    if (k->c[c].id == cal::SLP) slp = std::min (slp, d);   // passe-bas raide : le plus bas des potards l'emporte
+                    else v[k->c[c].id] += d;
                 }
-            v[cal::SLP] *= std::exp (slp);
+            v[cal::SLP] += slp;
+            for (int i = 0; i < cal::numIds; ++i)
+            {
+                v[i] = std::min (cal::hi[i], std::max (cal::lo[i], v[i]));
+                if (cal::isLog[i]) v[i] = std::exp (v[i]);
+            }
             using namespace cal;
-            auto lim = [] (double f) { return std::min (22000.0, std::max (20.0, f)); };
+            auto lim = [srO] (double f) { return std::min (srO * 0.45, std::max (20.0, f)); };
             os[preHP1].highpass (srO, v[HP1F], v[HP1Q]);  os[preHP2].highpass (srO, v[HP2F], v[HP2Q]);
-            os[preLP].lowpass (srO, lim (v[LP1F]), std::min (2.0, v[LP1Q]));
-            os[midHP].highpass (srO, v[HP3F], v[HP3Q]);   os[midLP].lowpass (srO, lim (v[LP2F]), std::min (2.0, v[LP2Q]));
+            os[preLP].lowpass (srO, lim (v[LP1F]), v[LP1Q]);
+            os[midHP].highpass (srO, v[HP3F], v[HP3Q]);   os[midLP].lowpass (srO, lim (v[LP2F]), v[LP2Q]);
+            os[prePk].peak (srO, lim (v[PKF]), v[PKQ], v[PKG]);  os[midPk].peak (srO, lim (v[PMF]), v[PMQ], v[PMG]);
             // branche passe-haut du tone stack fondue dans toneHP (process) ; branche passe-bas : 2e ordre
             os[toneLP].lowpass (srO, lim (v[TLF]), v[TLQ]);
             const double k = std::tan (pi * std::min (v[THF], srO * 0.45) / srO); thB = 1.0 / (1 + k); thA = (k - 1) / (1 + k);
             tb = std::pow (10.0, v[TB] / 20);
-            shelf (os[tiltLo], srO, 250.0, v[TILTL], false); shelf (os[tiltHi], srO, 1500.0, v[TILTH], true);
-            const double fl = std::min (22000.0, std::max (300.0, v[SLP]));
+            shelf (os[tiltLo], srO, v[TILTLF], v[TILTL], false); shelf (os[tiltHi], srO, v[TILTHF], v[TILTH], true);
+            const double fl = lim (v[SLP]);
             os[lp6a].lowpass (srO, fl, 0.5177); os[lp6b].lowpass (srO, fl, 0.7071); os[lp6c].lowpass (srO, fl, 1.9319);
             lowpass1 (os[lpOut], srO, lim (v[LP3F]));
             os[postLP].lowpass (srO, lim (v[POF]), v[POQ]);
             g1 = (float) std::pow (10.0, v[G1] / 20); g2 = (float) std::pow (10.0, v[G2] / 20); g3 = (float) std::pow (10.0, v[G3] / 20);
             ta = (float) std::pow (10.0, v[TA] / 20);
             c1.set (v[N1]); c2.set (v[N2]); c3.set (v[N3]);
-            bias = (float) v[BIAS]; biasOut = c2 (bias);
+            b1 = (float) v[B1]; b1Out = c1 (b1); bias = (float) v[BIAS]; b3 = (float) v[B3]; b3Out = c3 (b3);
+            mix = (float) (1.0 / (1.0 + std::exp (-v[MIX3])));
             firstOrder (post[scoopHP], sr, v[PZF], v[PPF]);
             post[eq1].peak (sr, v[P1F], v[P1Q], v[P1G]); post[eq2].peak (sr, v[P2F], v[P2Q], v[P2G]); post[eq3].peak (sr, v[P3F], v[P3Q], v[P3G]);
-            shelf (post[eqHi], sr, v[HSF], v[HSG], true);
-            post[sub1].highpass (sr, 20.0, 0.5412); post[sub2].highpass (sr, 20.0, 1.3066);
-            out = (float) std::pow (10.0, v[OUTDB] / 20);
+            shelf (os[eqHi], srO, v[HSF], v[HSG], true);
+            post[sub1].highpass (sr, v[HOF], v[HOQ1]); post[sub2].highpass (sr, v[HOF], v[HOQ2]);
+            post[sub3].highpass (sr, v[HOF], v[HOQ3]); post[sub4].highpass (sr, v[HOF], v[HOQ4]);
+            out = -(float) std::pow (10.0, v[OUTDB] / 20);        // polarite de sortie inversee
         }
         double thB = 1, thA = 0, tb = 1;
 
@@ -357,14 +370,15 @@ namespace pickle
             }
             for (auto& u : up)
             {
-                double s = run (v, Voicing::preLP, run (v, Voicing::preHP2, run (v, Voicing::preHP1, u)));
-                s = v.c1 ((float) s * v.g1);
-                s = run (v, Voicing::midLP, run (v, Voicing::midHP, s));
-                s = v.c2 ((float) s * v.g2 + v.bias) - v.biasOut;
+                double s = run (v, Voicing::prePk, run (v, Voicing::preLP, run (v, Voicing::preHP2, run (v, Voicing::preHP1, u))));
+                s = v.c1 ((float) s * v.g1 + v.b1) - v.b1Out;
+                s = run (v, Voicing::midPk, run (v, Voicing::midLP, run (v, Voicing::midHP, s)));
+                s = v.c2 ((float) s * v.g2 + v.bias);                  // la composante continue decentre le 3e etage
                 const double hp = v.thB * (s - thX) - v.thA * thY; thX = s; thY = hp;
                 s = v.ta * run (v, Voicing::toneLP, s) + v.tb * hp;
                 for (int k = Voicing::tiltLo; k <= Voicing::lpOut; ++k) s = run (v, k, s);
-                u = (float) run (v, Voicing::postLP, v.c3 ((float) s * v.g3));
+                const float c = v.c3 ((float) s * v.g3 + v.b3) - v.b3Out;
+                u = (float) run (v, Voicing::eqHi, run (v, Voicing::postLP, c) * (1.0f - v.mix) + c * v.mix);
             }
             double y = os.down (up);
             for (int k = 0; k < Voicing::numPost; ++k) y = step (v.post[k], sp[k], y);
@@ -460,8 +474,8 @@ namespace pickle
                 const float cr  = sCru.next (p.crunch), sc = sScp.next (p.scoop);
                 const float vo  = sVoi.next (p.voice),  cl = sClp.next (p.clip);
                 const float act = sActive.next (p.active ? 1.0f : 0.0f);
-                // filtres et gains : recalcules tous les 4 echantillons, seulement pendant qu'un potard bouge
-                if ((counter++ & 3) == 0)
+                // filtres et gains : recalcules tous les 8 echantillons, seulement pendant qu'un potard bouge
+                if ((counter++ & 7) == 0)
                 {
                     const float now[6] = { su, fi, cr, sc, vo, cl };
                     for (int k = 0; k < 6; ++k) if (std::abs (now[k] - used[k]) > 1.0e-4f) dirty = true;

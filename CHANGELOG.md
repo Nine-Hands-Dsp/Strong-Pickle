@@ -1,5 +1,13 @@
 # StrongPickle – historique des modifications
 
+## 2.4.0 (25 déc. 2026)
+- Son nettement plus juste sur tous les potards, seuls ou combinés, et dans les deux positions de VOICE : grain, attaque et compression de la fuzz.
+- Aigu : plus de mordant au-dessus de 8 kHz quand le Sustain est à midi ou plus.
+- Grave : plus de grondement sous 50 Hz.
+- Polarité de sortie inversée par rapport aux versions précédentes : à savoir si la fuzz est mélangée en parallèle avec un son direct.
+- LOUDNESS : le saut de niveau juste avant 5 est placé plus précisément.
+- Bypass aligné à l'échantillon près sur l'effet.
+
 ## 2.3.0 (25 déc. 2026)
 - Presets dans un dossier : Load User Preset, Save User Preset et Preset Folder (clic sur la barre de presets ou clic droit) enregistrent et chargent autant de presets que voulu dans le dossier choisi, sous-dossiers compris. Un dossier par pédale, ou un seul pour toutes les pédales.
 - Les anciens presets User 1 à 9 sont repris automatiquement dans ce dossier.

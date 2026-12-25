@@ -18,7 +18,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 2 else None
 OUT = sys.argv[-1]
-VERSION = "2.2.0"
+VERSION = "2.4.0"
 TMP = os.path.dirname(os.path.abspath(OUT))
 FONTS = os.path.join(ROOT, "assets", "fonts")
 
@@ -187,7 +187,7 @@ T = {
    ["4", "Petit potard CRUNCH", "À gauche = fuzz plus ouverte et dynamique, vers la droite = de plus en plus compressée et franche."],
    ["5", "Petit potard SCOOP", "À gauche = grave allégé et médiums en avant, à midi = voix classique, à droite = grave énorme et aigu coupé."],
    ["6", "Petit potard CLIP", "Dureté de l'écrêtage : à fond (par défaut) = franc, vers la gauche = plus doux."],
-   ["7", "Barre de presets / ligne d'état", "Au repos : flèches = preset usine précédent / suivant, clic sur le nom = menu des presets. Pendant un réglage : valeur en direct de la commande."],
+   ["7", "Barre de presets / ligne d'état", "Flèches, toujours affichées : preset précédent / suivant (usine, puis votre dossier). Clic sur le nom : menu des presets. Pendant un réglage : valeur en direct de la commande."],
    ["8", "PICKLE", "S'allume en vert quand l'effet est actif."],
    ["9", "LED", "Verte = effet actif, éteinte = bypass."],
    ["10", "Footswitch", "Effet actif / bypass."],
@@ -225,11 +225,11 @@ T = {
         "<b>Pédales d'expression</b> : les mouvements ne sont jamais saccadés. Strong Pickle rejoint chaque nouvelle valeur par une rampe sur le temps mesuré entre deux messages ; la course réelle de votre pédale est apprise automatiquement (une pédale qui n'envoie que 2 à 116 atteint quand même exactement 0 et 100 %). Pour un potard sur un CC de 0 à 31, le CC n+32 est lu comme sa partie fine (14 bits).",
         "<b>Footswitch MIDI</b> : à accrochage, 127 = effet actif et 0 = bypass. Tous les paramètres sont aussi automatisables dans le DAW."],
  win_t="7. Fenêtre",
- win=["Strong Pickle utilise le format pédale simple d'Echoflex et de Doorn : elle ne peut jamais être réduite sous 60 %. Clic droit &gt; <b>Plugin size</b> : <b>60 %</b>, <b>75 %</b> ou <b>100 %</b> pour cette fenêtre, « (default) » indiquant la taille par défaut ; <b>Default size (new windows)</b> choisit la taille d'ouverture de toutes les nouvelles fenêtres de Strong Pickle (réglage commun à toutes les instances, enregistré sur l'ordinateur) et redimensionne aussitôt la fenêtre courante. La taille choisie pour une fenêtre est enregistrée avec le projet ; sinon, la fenêtre s'ouvre à la taille par défaut (60 % tant que vous n'en avez pas choisi une autre). Vous pouvez aussi tirer le coin en bas à droite jusqu'à 150 % (les proportions sont conservées).",
-      "La <b>barre de presets</b> et la <b>ligne d'état</b> partagent la même pastille. Au repos, elle affiche le preset en cours (ou <i>Edited</i>) et l'état du bypass. Dès qu'un réglage bouge (souris, molette, automation, MIDI), la ligne d'état prend sa place et affiche la valeur en direct (potards en %, par ex. <i>Sustain 64 %</i>, <i>Voice 2</i>) ainsi que les messages du MIDI Learn ; elle remplace aussitôt le nom du preset (jamais les deux en même temps), s'efface 2,5 s après le dernier mouvement et la barre de presets revient. Un clic sur la pastille pendant que la ligne d'état est affichée fait revenir la barre de presets tout de suite."],
+ win=["Strong Pickle utilise le format pédale simple d'Echoflex et de Doorn : elle ne peut jamais être réduite sous 60 %. Clic droit &gt; <b>Plugin Size</b> : <b>60 %</b>, <b>75 %</b> ou <b>100 %</b> pour cette fenêtre, « (Default) » indiquant la taille par défaut ; <b>Default Size</b> choisit la taille d'ouverture de toutes les nouvelles fenêtres de Strong Pickle (réglage commun à toutes les instances, enregistré sur l'ordinateur) et redimensionne aussitôt la fenêtre courante. La taille choisie pour une fenêtre est enregistrée avec le projet ; sinon, la fenêtre s'ouvre à la taille par défaut (60 % tant que vous n'en avez pas choisi une autre). Vous pouvez aussi tirer le coin en bas à droite jusqu'à 150 % (les proportions sont conservées).",
+      "La <b>barre de presets</b> et la <b>ligne d'état</b> partagent la même pastille. Au repos, elle affiche le nom du preset en cours, suivi de « * » dès qu'un réglage a changé, et l'état du bypass. Les flèches restent affichées tout le temps. Dès qu'un réglage bouge (souris, molette, automation, MIDI), la ligne d'état prend sa place et affiche la valeur en direct (potards en %, par ex. <i>Sustain 64 %</i>, <i>Voice 2</i>) ainsi que les messages du MIDI Learn ; elle remplace aussitôt le nom du preset (jamais les deux en même temps), s'efface 2,5 s après le dernier mouvement et la barre de presets revient. Un clic sur la pastille pendant que la ligne d'état est affichée fait revenir la barre de presets tout de suite."],
  bar_cap="La même pastille au repos (barre de presets) et pendant un réglage (ligne d\'état).",
  pre_t="8. Presets",
- pre=["Utilisez les flèches de la barre de presets, cliquez sur son nom, faites un clic droit n'importe où, ou passez par le menu de presets de votre DAW. Clic droit &gt; <b>Save user preset</b> enregistre jusqu'à 9 presets personnels. Tous les presets d'usine ont Clip à fond et Voice sur 1."],
+ pre=["Utilisez les flèches de la barre de presets, cliquez sur son nom, faites un clic droit n'importe où, ou passez par le menu de presets de votre DAW. <b>Save User Preset</b> et <b>Load User Preset</b> (menu de la barre ou clic droit) enregistrent et chargent autant de presets que vous voulez dans un dossier de votre choix, sous-dossiers compris. <b>Preset Folder</b> choisit ce dossier : un par pédale, ou un seul pour toutes les pédales. Les flèches parcourent les presets d'usine, puis ceux du dossier. Tous les presets d'usine ont Clip à fond et Voice sur 1."],
  fac_hdr=["N°", "Preset", "Loud. / Sust. / Filter (%)", "Crunch / Scoop (%) · Octave", "Description"],
  tips_t="9. Conseils d'utilisation",
  tips=["Dans Reaper, placez Strong Pickle <b>avant</b> votre simulateur d'ampli (par exemple avant Ampire, suivi d'Impulse pour le baffle), avec un ampli clair ou légèrement crunch, comme avec une pédale.",
@@ -237,12 +237,12 @@ T = {
        "Pour pousser un ampli déjà saturé, gardez le Sustain bas et montez le Loudness.",
        "Comme beaucoup de fuzz, elle réagit au potard de volume de la guitare : baissez-le pour éclaircir la fuzz."],
  tech_t="10. Caractéristiques techniques",
- tech=[["Format", "VST3 (Windows 64 bits, macOS universel)"], ["Canaux", "Mono ou stéréo"],
-       ["Latence", "32 échantillons (filtre de sur-échantillonnage), annoncée au DAW"], ["Commandes", "Loudness, Sustain, Filter, Scoop, Clip, Crunch ; inverseurs Voice et Octave ; noise gate"],
+ tech=[["Format", "VST3 (Windows 64 bits, macOS universel)"], ["Canaux", "Mono ou stéréo ; polarité de sortie inversée"],
+       ["Latence", "31 échantillons (filtre de sur-échantillonnage), annoncée au DAW"], ["Commandes", "Loudness, Sustain, Filter, Scoop, Clip, Crunch ; inverseurs Voice et Octave ; noise gate"],
        ["Loudness", "coupé à environ +12 dB par rapport à midi"],
        ["Traitement", "trois étages d'écrêtage et leurs filtres ; Octave : déphaseur et redresseur Schottky ; sur-échantillonnage x4, paramètres lissés"], ["Processeur", "environ 9 % d'un cœur à 48 kHz (stéréo), selon l'ordinateur"],
        ["MIDI", "tous les canaux ; MIDI Learn sur les 9 commandes (rien d'assigné par défaut), CC 14 bits"],
-       ["Fenêtre", "Plugin size 60 % / 75 % / 100 %, taille par défaut des nouvelles fenêtres au choix (60 % au départ), jusqu'à 150 %, jamais sous 60 % ; anti-gel v2 sous Windows"]]),
+       ["Fenêtre", "Plugin Size 60 % / 75 % / 100 %, taille par défaut des nouvelles fenêtres au choix (60 % au départ), jusqu'à 150 %, jamais sous 60 % ; anti-gel v2 sous Windows"]]),
 }
 
 W = A4[0] - 36 * mm
