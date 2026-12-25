@@ -1,5 +1,11 @@
 # StrongPickle – historique des modifications
 
+## 2.5.0 (25 déc. 2026)
+- La fenêtre s'ouvre tout de suite à la bonne taille : la taille par défaut choisie, jamais une autre avant.
+- Une taille changée dans une fenêtre (menu Plugin Size ou coin tiré à la souris) est gardée, à la taille exacte, et enregistrée avec le projet.
+- Default Size : une taille par défaut pour ce plugin (This Plugin) ou pour tous les plugins NINE HANDS | DSP (All My Plugins). Le dernier choix gagne : il s'applique à toutes les fenêtres, dans tous les projets.
+- Un preset rappelé ou une annulation ne change jamais la taille d'une fenêtre.
+
 ## 2.4.0 (25 déc. 2026)
 - Son nettement plus juste sur tous les potards, seuls ou combinés, et dans les deux positions de VOICE : grain, attaque et compression de la fuzz.
 - Aigu : plus de mordant au-dessus de 8 kHz quand le Sustain est à midi ou plus.
