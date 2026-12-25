@@ -375,7 +375,7 @@ void PickleAudioProcessor::getStateInformation (MemoryBlock& dest)
         state.setProperty (String ("cc_") + learnDef (i).id, ccMap[i].load(), nullptr);
     state.setProperty ("midiMapVersion", 2, nullptr);
     state.setProperty ("knobsVersion", 4, nullptr);           // v1.6 : crunch / scoop en potards ; v2.0 : sens de crunch ; v2.2 : voice 1 / 2
-    if (auto xml = state.createXml()) { ownSize.save (*xml); copyXmlToBinary (*xml, dest); }
+    if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
 void PickleAudioProcessor::setStateInformation (const void* data, int size)
@@ -383,7 +383,6 @@ void PickleAudioProcessor::setStateInformation (const void* data, int size)
     if (auto xml = getXmlFromBinary (data, size))
         if (xml->hasTagName (apvts.state.getType()))
         {
-            ownSize.load (*xml);
             auto state = ValueTree::fromXml (*xml);
             currentPreset = presets.restore (state, (int) state.getProperty ("currentPreset", 0));
             // projets d'avant la v1.3.1 : si la table enregistree est exactement l'ancienne table d'usine (CC 20-26,
